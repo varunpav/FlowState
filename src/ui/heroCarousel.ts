@@ -9,6 +9,8 @@ export interface HeroCarousel {
   setSlideVisible(index: number, visible: boolean): void;
   /** Brings a box to the front. */
   showSlide(index: number): void;
+  /** Index of the box currently in front. */
+  activeIndex(): number;
 }
 
 const WHEEL_THROTTLE_MS = 400;
@@ -20,7 +22,7 @@ const WHEEL_THROTTLE_MS = 400;
  * extra code; wheel, clicks, dots and arrow keys all funnel through showSlide.
  * Nothing is persisted: it always opens on the first box.
  */
-export function initHeroCarousel(el: HeroCarouselElements): HeroCarousel {
+export function initHeroCarousel(el: HeroCarouselElements, onActiveChange?: (index: number) => void): HeroCarousel {
   const boxes = Array.from(el.trackEl.children) as HTMLElement[];
   const dots = Array.from(el.dotsEl.querySelectorAll<HTMLButtonElement>(".hero-dot"));
   let active = 0;
@@ -33,6 +35,7 @@ export function initHeroCarousel(el: HeroCarouselElements): HeroCarousel {
     active = index;
     boxes.forEach((box, i) => box.classList.toggle("hero-active", i === index));
     dots.forEach((dot, i) => dot.classList.toggle("hero-dot-active", i === index));
+    onActiveChange?.(index);
   }
 
   function showSlide(index: number) {
@@ -100,5 +103,6 @@ export function initHeroCarousel(el: HeroCarouselElements): HeroCarousel {
       if (!visible) showSlide(0);
     },
     showSlide,
+    activeIndex: () => active,
   };
 }

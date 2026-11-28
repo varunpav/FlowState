@@ -209,11 +209,32 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   const waterEntry: WaterEntryHandle = mountWaterEntry(el.waterEntryContainerEl, options.bottleOz, (oz) =>
     options.onWaterLogged(oz, Date.now()),
   );
-  const carousel = initHeroCarousel({
-    carouselEl: el.heroCarouselEl,
-    trackEl: el.heroTrackEl,
-    dotsEl: el.heroDotsEl,
-  });
+  // A running countdown only ticks on screen for the box in front; the faded
+  // one holds its last number. Only the display freezes — every render still
+  // records the true value, which is painted the moment its box comes forward.
+  const countdownEls = [el.heroCountdownEl, el.pomodoroHeroCountdownEl];
+  const latestCountdown: string[] = [];
+  const paintedStateKey: string[] = [];
+  const carousel = initHeroCarousel(
+    {
+      carouselEl: el.heroCarouselEl,
+      trackEl: el.heroTrackEl,
+      dotsEl: el.heroDotsEl,
+    },
+    (index) => {
+      const text = latestCountdown[index];
+      const target = countdownEls[index];
+      if (target && text !== undefined) target.textContent = text;
+    },
+  );
+
+  /** `stateKey` changing (start, reset, pause, focus/break) repaints even an off-screen box, so it never sits on a number from a previous state. */
+  function paintCountdown(index: number, text: string, running: boolean, stateKey: string) {
+    latestCountdown[index] = text;
+    if (running && index !== carousel.activeIndex() && paintedStateKey[index] === stateKey) return;
+    paintedStateKey[index] = stateKey;
+    countdownEls[index]!.textContent = text;
+  }
   let pauseReason: PauseReason | null = null;
   /** Previous hero state, so the menu below reacts to running/not-running TRANSITIONS rather than being re-asserted on every tick. `null` until the first render. */
   let lastHeroState: HydrationHeroState | null = null;
@@ -243,14 +264,18 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       el.heroEl.classList.toggle("hero-off", hero.state === "off");
       if (hero.state === "off") {
         el.heroLabelEl.textContent = "Hydration off";
-        el.heroCountdownEl.textContent = formatClockTime(nowMs);
       } else if (hero.state === "idle") {
         el.heroLabelEl.textContent = "Not started";
-        el.heroCountdownEl.textContent = formatClockTime(nowMs);
       } else {
         el.heroLabelEl.textContent = hydrationHeroLabel(pauseReason);
-        el.heroCountdownEl.textContent = formatCountdown(hero.remainingMs as number);
       }
+      const heroRunning = hero.state === "running";
+      paintCountdown(
+        0,
+        heroRunning ? formatCountdown(hero.remainingMs as number) : formatClockTime(nowMs),
+        heroRunning,
+        `${hero.state}|${pauseReason}`,
+      );
 
       // Collapse the menu once a timer is actually running (a running home
       // page should be just the countdown) and reopen it when nothing is —
@@ -298,7 +323,12 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
         el.pomodoroHeroEl.classList.toggle("hero-pomodoro-break", pomodoro.phase === "break");
         el.pomodoroHeroLabelEl.textContent =
           pomodoro.running && pauseReason !== null ? hydrationHeroLabel(pauseReason) : pomodoro.label;
-        el.pomodoroHeroCountdownEl.textContent = formatCountdown(pomodoro.displayMs);
+        paintCountdown(
+          1,
+          formatCountdown(pomodoro.displayMs),
+          pomodoro.running,
+          `${pomodoro.running}|${pomodoro.phase}|${pauseReason}`,
+        );
       }
 
       el.chipsEl.replaceChildren(

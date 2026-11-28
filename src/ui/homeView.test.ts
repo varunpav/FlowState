@@ -325,3 +325,30 @@ describe("initHomeView — Pomodoro hero box", () => {
     expect(el.pomodoroHeroEl.classList.contains("hero-off")).toBe(true);
   });
 });
+
+describe("initHomeView — off-screen countdown", () => {
+  const pomodoro = (displayMs: number, running = true) =>
+    model({
+      hero: { state: "running", remainingMs: 100_000 },
+      secondary: [{ kind: "pomodoro", label: "Pomodoro · Focus", displayMs, running, phase: "focus" }],
+    });
+
+  it("holds the faded box's number, then shows the true count when it comes forward", () => {
+    const { el, view } = fixture();
+    view.renderTimers(pomodoro(60_000), NOW_MS);
+    view.renderTimers(pomodoro(55_000), NOW_MS);
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("1:00");
+
+    (el.heroDotsEl.children[1] as HTMLButtonElement).click();
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("0:55");
+    view.renderTimers(pomodoro(54_000), NOW_MS);
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("0:54");
+  });
+
+  it("still repaints the faded box when its state changes, e.g. a reset", () => {
+    const { el, view } = fixture();
+    view.renderTimers(pomodoro(60_000), NOW_MS);
+    view.renderTimers(pomodoro(25 * 60_000, false), NOW_MS);
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("25:00");
+  });
+});
