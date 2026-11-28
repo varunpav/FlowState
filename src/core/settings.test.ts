@@ -91,6 +91,24 @@ describe("parseSettings", () => {
     }
   });
 
+  it("defaults pauseMediaDuringAlerts to on and rejects a non-boolean", () => {
+    expect(DEFAULT_SETTINGS.pauseMediaDuringAlerts).toBe(true);
+    const result = parseSettings({ ...DEFAULT_SETTINGS, pauseMediaDuringAlerts: "yes" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toEqual(
+        expect.arrayContaining([expect.stringContaining("pauseMediaDuringAlerts must be a boolean")]),
+      );
+    }
+  });
+
+  it("back-fills pauseMediaDuringAlerts for a settings file written before it existed", () => {
+    const { pauseMediaDuringAlerts: _omitted, ...legacy } = DEFAULT_SETTINGS;
+    const result = parseSettings(withDefaults(legacy));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.pauseMediaDuringAlerts).toBe(true);
+  });
+
   it("collects every validation issue across nested and top-level fields, not just the first", () => {
     const bad = {
       ...DEFAULT_SETTINGS,

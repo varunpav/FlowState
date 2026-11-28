@@ -15,6 +15,7 @@ import {
   onReminderDue,
   onTick,
   setPause,
+  setPauseMediaDuringTakeover,
   setPauseThresholdSeconds,
   setReminderConfigs,
   setRemainingMs,
@@ -481,6 +482,7 @@ async function boot() {
       maxSnoozesInput: document.querySelector("#settings-max-snoozes")!,
       volumeInput: document.querySelector("#settings-volume")!,
       idlePauseSwitchContainerEl: document.querySelector("#settings-idle-pause-switch")!,
+      pauseMediaSwitchContainerEl: document.querySelector("#settings-pause-media-switch")!,
       idlePauseThresholdRowEl: document.querySelector("#settings-idle-pause-threshold-row")!,
       idlePauseThresholdInput: document.querySelector("#settings-idle-pause-threshold")!,
       startWithWindowsContainerEl: document.querySelector("#settings-start-with-windows-switch")!,
@@ -502,6 +504,7 @@ async function boot() {
         }
         homeView.renderWater(dailyLog, todayKey, updated.water.dailyGoalOz);
         await setPauseThresholdSeconds(updated.idlePause.thresholdSeconds);
+        await setPauseMediaDuringTakeover(updated.pauseMediaDuringAlerts);
         await setReminderConfigs(buildReminderConfigs(updated, pomodoroState));
         const snapshot = (await getState()).reminders;
         const reconciledNow = await applyReconcile(updated, snapshot);
@@ -535,6 +538,7 @@ async function boot() {
   });
 
   await setPauseThresholdSeconds(settings.idlePause.thresholdSeconds).catch((e) => reportError("Starting up", e));
+  await setPauseMediaDuringTakeover(settings.pauseMediaDuringAlerts).catch((e) => reportError("Starting up", e));
   await setReminderConfigs(buildReminderConfigs(settings, pomodoroState)).catch((e) => reportError("Starting up", e));
 
   const initial = await getState();

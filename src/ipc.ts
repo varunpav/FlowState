@@ -60,6 +60,10 @@ export function setPauseThresholdSeconds(seconds: number): Promise<void> {
   return invoke("set_pause_threshold_seconds", { seconds });
 }
 
+export function setPauseMediaDuringTakeover(enabled: boolean): Promise<void> {
+  return invoke("set_pause_media_during_takeover", { enabled });
+}
+
 export function setPause(reason: PauseReason | null): Promise<void> {
   return invoke("set_pause", { reason });
 }

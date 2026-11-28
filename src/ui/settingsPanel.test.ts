@@ -44,6 +44,7 @@ function buildElements(): SettingsPanelElements {
     maxSnoozesInput: input("number"),
     volumeInput: input("range"),
     idlePauseSwitchContainerEl: document.createElement("div"),
+    pauseMediaSwitchContainerEl: document.createElement("div"),
     idlePauseThresholdRowEl: document.createElement("div"),
     idlePauseThresholdInput: input("number"),
     startWithWindowsContainerEl: document.createElement("div"),
@@ -142,6 +143,15 @@ describe("initSettingsPanel — commit on change", () => {
     expect(savedSnapshots).toHaveLength(1);
     expect(savedSnapshots[0]?.pomodoro.longBreakMs).toBe(20 * 60_000);
     expect(onSettingsChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits pauseMediaDuringAlerts when its switch is toggled off", async () => {
+    const { el } = fixture();
+    el.pauseMediaSwitchContainerEl.querySelector<HTMLButtonElement>("button")!.click();
+    await flush();
+
+    expect(savedSnapshots).toHaveLength(1);
+    expect(savedSnapshots[0]?.pauseMediaDuringAlerts).toBe(false);
   });
 
   it("shows an error and reverts the field instead of saving an invalid value", async () => {

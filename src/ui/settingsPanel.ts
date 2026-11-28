@@ -28,6 +28,7 @@ export interface SettingsPanelElements {
   maxSnoozesInput: HTMLInputElement;
   volumeInput: HTMLInputElement;
   idlePauseSwitchContainerEl: HTMLElement;
+  pauseMediaSwitchContainerEl: HTMLElement;
   idlePauseThresholdRowEl: HTMLElement;
   idlePauseThresholdInput: HTMLInputElement;
   startWithWindowsContainerEl: HTMLElement;
@@ -121,6 +122,7 @@ export function initSettingsPanel(
       // The slider is a 0-100 percent scale for the user (0 = mute, 100 =
       // max); Settings/chime.ts keep the 0-1 gain scale they've always used.
       volume: Number(el.volumeInput.value) / 100,
+      pauseMediaDuringAlerts: pauseMediaSwitch.get(),
       startWithWindows: startWithWindowsSwitch.get(),
     };
   }
@@ -260,6 +262,9 @@ export function initSettingsPanel(
   });
   el.idlePauseSwitchContainerEl.replaceChildren(idlePauseSwitch.el);
 
+  const pauseMediaSwitch = createSwitch(true, () => void commit());
+  el.pauseMediaSwitchContainerEl.replaceChildren(pauseMediaSwitch.el);
+
   // Stepped by the last week only — `addDays` on `dayKeyOf`'s pure-UTC day
   // keys, never a local-timezone Date, so this can't drift a day off near a
   // timezone boundary. Reset to today whenever the tab is (re)opened rather
@@ -291,6 +296,7 @@ export function initSettingsPanel(
     el.maxSnoozesInput.value = String(settings.maxSnoozes);
     el.volumeInput.value = String(Math.round(settings.volume * 100));
     idlePauseSwitch.set(settings.idlePause.enabled);
+    pauseMediaSwitch.set(settings.pauseMediaDuringAlerts);
     el.idlePauseThresholdInput.value = String(settings.idlePause.thresholdSeconds);
     syncIdlePauseDisabled();
     cvSwitch.set(settings.cv.enabled);

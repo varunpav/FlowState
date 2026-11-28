@@ -1,6 +1,7 @@
 mod autostart;
 mod cv;
 mod idle;
+mod media;
 mod scheduler;
 
 use cv::CvState;
@@ -84,6 +85,11 @@ fn set_pause_threshold_seconds(state: State<SchedulerState>, seconds: u64) {
     lock_recover(&state.inner).pause_threshold_seconds = scheduler::clamp_pause_threshold(seconds);
 }
 
+#[tauri::command]
+fn set_pause_media_during_takeover(state: State<SchedulerState>, enabled: bool) {
+    lock_recover(&state.inner).pause_media_during_takeover = enabled;
+}
+
 /// Not persisted — see `LEGACY_GLOBAL_PAUSE_KEY`'s docstring. A manual pause
 /// that survives a quit reports as `System` on the next launch, derived
 /// fresh from whatever budgets restored non-null; the only thing that
@@ -143,8 +149,10 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(SchedulerState::default())
         .manage(CvState::default())
+        .manage(media::MediaState::default())
         .invoke_handler(tauri::generate_handler![
             set_remaining_ms,
+            set_pause_media_during_takeover,
             set_reminder_configs,
             get_state,
             set_pause_threshold_seconds,
@@ -285,6 +293,9 @@ pub fn run() {
                 // cv_stop, but this covers a quit while a takeover happens
                 // to be up, so the webcam light can never outlive the app.
                 cv::cv_stop(app_handle.state::<CvState>());
+                // Same idea for media: quitting mid-takeover must not leave
+                // the user's music paused.
+                media::resume_paused(&app_handle.state::<media::MediaState>());
             }
         });
 }

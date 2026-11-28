@@ -156,6 +156,9 @@ pub struct SchedulerInner {
     /// `due_queue` doesn't seize the screen while the app claims to be
     /// paused. See `PauseReason` for what distinguishes the two variants.
     pub pause: Option<PauseReason>,
+    /// Mirrors the Settings "Pause music during alerts" switch (pushed via
+    /// `set_pause_media_during_takeover`) — see `media.rs`.
+    pub pause_media_during_takeover: bool,
 }
 
 impl Default for SchedulerInner {
@@ -171,6 +174,7 @@ impl Default for SchedulerInner {
             hold_until_ms: 0,
             last_tick_ms: 0,
             pause: None,
+            pause_media_during_takeover: true,
         }
     }
 }
@@ -545,6 +549,13 @@ fn tick<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn perform_takeover<R: Runtime>(app: &AppHandle<R>) {
+    // First, so the audio is already silent by the time the frontend (which
+    // only hears about this via the reminder-due emitted after we return)
+    // starts the chime.
+    let pause_media = lock_recover(&app.state::<SchedulerState>().inner).pause_media_during_takeover;
+    if pause_media {
+        crate::media::pause_playing(&app.state::<crate::media::MediaState>());
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -571,6 +582,9 @@ pub fn release_takeover<R: Runtime>(app: &AppHandle<R>, state: &SchedulerState) 
         guard.active = None;
         guard.hold_until_ms = now_ms() + HOLD_MS;
     }
+    // Unconditional: a no-op unless we actually paused something, and still
+    // correct if the setting was switched off mid-takeover.
+    crate::media::resume_paused(&app.state::<crate::media::MediaState>());
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.request_user_attention(None);
         let _ = window.set_fullscreen(false);

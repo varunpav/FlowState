@@ -145,11 +145,12 @@ describe("initTakeover — dismissing", () => {
     expect(el.overlayEl.hidden).toBe(true);
   });
 
-  it("Done is visible on every hydration takeover, even without camera verification, and closes without logging water", async () => {
+  it("Done is hidden on a plain hydration takeover, but closes without logging water when the camera check is active", async () => {
     const { el, callbacks, takeover } = fixture((s) => {
-      s.cv.enabled = false;
+      s.cv.enabled = true;
     });
     takeover.show("hydration");
+    await flush();
 
     expect(el.skipRowEl.hidden).toBe(false);
 
@@ -451,14 +452,14 @@ describe("initTakeover — pomodoro break choice", () => {
 });
 
 describe("initTakeover — camera verification", () => {
-  it("hides the camera pane when verification is off, but Done stays visible", () => {
+  it("hides the camera pane and Done when verification is off", () => {
     const { el, takeover } = fixture((s) => {
       s.cv.enabled = false;
     });
     takeover.show("hydration");
 
     expect(el.cvPaneEl.hidden).toBe(true);
-    expect(el.skipRowEl.hidden).toBe(false);
+    expect(el.skipRowEl.hidden).toBe(true);
     expect(el.waterEntryContainerEl.hidden).toBe(false);
     expect(cvStart).not.toHaveBeenCalled();
   });

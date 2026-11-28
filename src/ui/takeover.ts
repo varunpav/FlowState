@@ -145,10 +145,10 @@ export function initTakeover(
     cvStatus = status;
     const showPane = status !== "off";
     el.cvPaneEl.hidden = !showPane;
-    // skipRowEl (labeled "Done") is NOT tied to CV pane visibility — show()
-    // now sets it unconditionally for hydration, on or off. It's just that
-    // while CV is active, the water-entry hide/show a few lines down means
-    // Done is briefly the ONLY dismiss option on screen.
+    // Done (skipRowEl) only appears while CV is in play — it's the escape
+    // hatch for when water entry is locked. A plain hydration alert has no
+    // Done; logging water (or Snooze) is how you dismiss it.
+    el.skipRowEl.hidden = !showPane;
     el.cvPromptEl.textContent = cvPrompt(status);
     el.cvPromptEl.classList.toggle("cv-verified", status === "verified");
     const unlocked = waterEntryUnlocked(status);
@@ -335,11 +335,6 @@ export function initTakeover(
       // Only a focus session ending offers a break-length choice — a break
       // ending goes back to a single focus session, nothing to choose.
       const showBreakChoice = kind === "pomodoro" && phaseJustEnded === "focus";
-
-      // Done (skipRowEl/skipBtn) is hydration-only, and no longer tied to
-      // CV pane visibility (see setCvStatus) — set unconditionally here so
-      // it's independent of whichever CV branch runs below.
-      el.skipRowEl.hidden = kind !== "hydration";
 
       if (kind === "hydration") {
         el.confirmRowEl.hidden = true;

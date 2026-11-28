@@ -48,6 +48,8 @@ export interface Settings {
   snoozeMs: number;
   maxSnoozes: number;
   volume: number;
+  /** Pause any playing music/video while a takeover is up so the chime is audible; resumed on dismiss. */
+  pauseMediaDuringAlerts: boolean;
   startWithWindows: boolean;
 }
 
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snoozeMs: 15 * 60 * 1000,
   maxSnoozes: 3,
   volume: 0.7,
+  pauseMediaDuringAlerts: true,
   startWithWindows: false,
 };
 
@@ -286,6 +289,7 @@ export function parseSettings(input: unknown): ParseSettingsResult {
   const snoozeMs = num(obj, "", "snoozeMs", issues, { min: 1_000 });
   const maxSnoozes = num(obj, "", "maxSnoozes", issues, { min: 0, integer: true });
   const volume = num(obj, "", "volume", issues, { min: 0, max: 1 });
+  const pauseMediaDuringAlerts = bool(obj, "", "pauseMediaDuringAlerts", issues);
   const startWithWindows = bool(obj, "", "startWithWindows", issues);
 
   if (issues.length > 0) {
@@ -307,6 +311,7 @@ export function parseSettings(input: unknown): ParseSettingsResult {
       snoozeMs: snoozeMs as number,
       maxSnoozes: maxSnoozes as number,
       volume: volume as number,
+      pauseMediaDuringAlerts: pauseMediaDuringAlerts as boolean,
       startWithWindows: startWithWindows as boolean,
     },
   };
