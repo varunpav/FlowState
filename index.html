@@ -53,9 +53,21 @@
           <h1 class="wordmark">Flow State</h1>
         </div>
 
-      <div class="hero" id="hero">
-        <p class="hero-label" id="hero-label">Hydration</p>
-        <p class="hero-countdown" id="hero-countdown">--:--</p>
+      <div class="hero-carousel hero-single" id="hero-carousel">
+        <div class="hero-track" id="hero-track" tabindex="0">
+          <div class="hero hero-active" id="hero">
+            <p class="hero-label" id="hero-label">Hydration</p>
+            <p class="hero-countdown" id="hero-countdown">--:--</p>
+          </div>
+          <div class="hero hero-pomodoro" id="pomodoro-hero" hidden>
+            <p class="hero-label" id="pomodoro-hero-label">Pomodoro · Focus</p>
+            <p class="hero-countdown" id="pomodoro-hero-countdown">--:--</p>
+          </div>
+        </div>
+        <div class="hero-dots" id="hero-dots" hidden>
+          <button type="button" class="hero-dot hero-dot-active" aria-label="Show Hydration"></button>
+          <button type="button" class="hero-dot" aria-label="Show Pomodoro"></button>
+        </div>
       </div>
       <div class="reminder-chips" id="reminder-chips"></div>
 

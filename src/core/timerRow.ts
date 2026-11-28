@@ -18,6 +18,8 @@ export interface TimerRowEntry {
   /** Live remaining time while running; the configured length as a preview while idle. */
   displayMs: number;
   running: boolean;
+  /** Only set for Pomodoro — lets the home page tint a break differently from focus. */
+  phase?: PomodoroPhase;
 }
 
 export interface TimerRowModel {
@@ -76,7 +78,7 @@ export function timerRowModel(
       if (kind === "pomodoro") {
         const phase: PomodoroPhase = running ? pomodoroState.phase : "focus";
         const displayMs = remainingMs !== null ? remainingMs : settings.pomodoro.focusMs;
-        return { kind, label: pomodoroLabel(phase), displayMs, running };
+        return { kind, label: pomodoroLabel(phase), displayMs, running, phase };
       }
 
       const displayMs = remainingMs !== null ? remainingMs : settings.reminders[kind].intervalMs;

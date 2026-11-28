@@ -99,6 +99,7 @@ describe("timerRowModel — secondary row", () => {
       label: "Pomodoro · Focus",
       displayMs: 55 * 60_000,
       running: false,
+      phase: "focus",
     });
   });
 });

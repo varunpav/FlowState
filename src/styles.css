@@ -156,7 +156,12 @@ body {
 
 .container {
   margin: 0;
-  padding-top: 6vh;
+  /* Fill the window and centre the content both ways, so opening the Timer &
+     stats menu grows the page around the middle instead of smushing
+     everything against the top. */
+  min-height: 100vh;
+  padding: 3vh 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -261,6 +266,132 @@ h1 {
 .hero-paused,
 .hero-off {
   opacity: 0.55;
+}
+
+/* Hydration + Pomodoro boxes side by side, one in front: the other peeks in
+   at the edge (about 30% of its width) faded and shrunk. */
+.hero-carousel {
+  width: 100%;
+  max-width: 40em;
+  margin: 0.4em 0 0 0;
+}
+
+.hero-track {
+  display: flex;
+  gap: 0.6em;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  outline: none;
+  /* Side padding lets the first/last box sit dead centre on its own, with
+     the neighbour peeking in at the edge. */
+  padding-inline: 22%;
+}
+
+.hero-track::-webkit-scrollbar {
+  display: none;
+}
+
+.hero-track > .hero {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  max-width: none;
+  margin: 0;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+.hero-track > .hero:not(.hero-active) {
+  opacity: 0.3;
+  transform: scale(0.94);
+  cursor: pointer;
+}
+
+/* Pomodoro off: just today's single centered box. */
+.hero-carousel.hero-single {
+  max-width: 26em;
+}
+
+.hero-carousel.hero-single .hero-track {
+  padding-inline: 0;
+}
+
+/* Pomodoro box: a red gradient so the focus timer is unmistakable at a glance. */
+.hero-pomodoro {
+  background: linear-gradient(160deg, #ea6a5e 0%, #b3362b 100%);
+  border-color: #9c2c22;
+}
+
+/* A break reads yellow instead of red. */
+.hero-pomodoro.hero-pomodoro-break {
+  background: linear-gradient(160deg, #f7d56a 0%, #d99a14 100%);
+  border-color: #b9800f;
+}
+
+.hero-pomodoro.hero-pomodoro-break .hero-label {
+  color: rgba(70, 45, 0, 0.8);
+}
+
+.hero-pomodoro.hero-pomodoro-break .hero-countdown {
+  color: #3d2800;
+}
+
+.hero-pomodoro .hero-label {
+  color: rgba(255, 244, 240, 0.85);
+}
+
+.hero-pomodoro .hero-countdown {
+  color: #fff4f0;
+}
+
+.hero-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.4em;
+  margin-top: 0.35em;
+}
+
+.hero-dots[hidden] {
+  display: none;
+}
+
+.hero-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--tan-border);
+  transition:
+    width 0.3s,
+    background-color 0.3s;
+}
+
+.hero-dot:hover {
+  background: var(--ink-soft);
+}
+
+.hero-dot-active {
+  width: 18px;
+  background: var(--blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-track {
+    scroll-behavior: auto;
+  }
+  .hero-track > .hero,
+  .hero-dot {
+    transition: none;
+  }
+}
+
+/* An empty chip row (no eye break / stand up running) shouldn't leave a blank
+   band between the timer box and the Pause/Reset buttons. */
+.reminder-chips:empty {
+  display: none;
 }
 
 .reminder-chips {
@@ -581,7 +712,6 @@ h1 {
    once a timer is actually going, the only thing worth any visual weight is
    the number. */
 .home-running {
-  min-height: 88vh;
   padding-top: 0;
 }
 

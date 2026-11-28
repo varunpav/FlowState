@@ -5,11 +5,29 @@ import type { TimerRowModel } from "../core/timerRow";
 import { initHomeView, type HomeViewElements, type HomeViewOptions } from "./homeView";
 
 function buildElements(): HomeViewElements {
+  // A real track holding both boxes and two dots, so the carousel has
+  // something to show/hide — mirrors index.html's structure.
+  const heroEl = document.createElement("div");
+  const pomodoroHeroEl = Object.assign(document.createElement("div"), { hidden: true });
+  const heroTrackEl = document.createElement("div");
+  heroTrackEl.append(heroEl, pomodoroHeroEl);
+  const heroDotsEl = document.createElement("div");
+  for (let i = 0; i < 2; i++) {
+    const dot = document.createElement("button");
+    dot.className = "hero-dot";
+    heroDotsEl.append(dot);
+  }
   return {
     containerEl: document.createElement("main"),
-    heroEl: document.createElement("div"),
+    heroEl,
     heroLabelEl: document.createElement("p"),
     heroCountdownEl: document.createElement("p"),
+    pomodoroHeroEl,
+    pomodoroHeroLabelEl: document.createElement("p"),
+    pomodoroHeroCountdownEl: document.createElement("p"),
+    heroCarouselEl: document.createElement("div"),
+    heroTrackEl,
+    heroDotsEl,
     chipsEl: document.createElement("div"),
     ringContainerEl: document.createElement("div"),
     barsContainerEl: document.createElement("div"),
@@ -112,7 +130,7 @@ describe("renderTimers — secondary row", () => {
     view.renderTimers(
       model({
         secondary: [
-          { kind: "pomodoro", label: "Pomodoro · Focus", displayMs: 25 * 60_000, running: false },
+          { kind: "standUp", label: "Stand up", displayMs: 60 * 60_000, running: false },
           { kind: "eyeBreak", label: "Eye break", displayMs: 42_000, running: true },
         ],
       }),
@@ -120,7 +138,7 @@ describe("renderTimers — secondary row", () => {
     );
     const chips = el.chipsEl.querySelectorAll("span");
     expect(chips).toHaveLength(2);
-    expect(chips[0]?.textContent).toBe("Pomodoro · Focus 25:00");
+    expect(chips[0]?.textContent).toBe("Stand up 1:00:00");
     expect(chips[0]?.className).toContain("reminder-chip-idle");
     expect(chips[1]?.textContent).toBe("Eye break 0:42");
     expect(chips[1]?.className).not.toContain("reminder-chip-idle");
@@ -257,5 +275,53 @@ describe("renderTimers — Timer & Stats menu", () => {
     view.renderTimers(model({ hero: { state: "off", remainingMs: null } }), NOW_MS);
 
     expect(el.menuEl.open).toBe(false);
+  });
+});
+
+describe("initHomeView — Pomodoro hero box", () => {
+  const pomodoroEntry = { kind: "pomodoro", label: "Pomodoro · Focus", displayMs: 24 * 60_000 + 13_000, running: true } as const;
+  const eyeEntry = { kind: "eyeBreak", label: "Eye break", displayMs: 20 * 60_000, running: true } as const;
+
+  it("shows a big Pomodoro box with its label and countdown when Pomodoro is enabled", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ secondary: [pomodoroEntry] }), NOW_MS);
+
+    expect(el.pomodoroHeroEl.hidden).toBe(false);
+    expect(el.pomodoroHeroLabelEl.textContent).toBe("Pomodoro · Focus");
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("24:13");
+    expect(el.heroDotsEl.hidden).toBe(false);
+    expect(el.heroCarouselEl.classList.contains("hero-single")).toBe(false);
+  });
+
+  it("keeps Pomodoro out of the chip row but leaves other kinds there", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ secondary: [pomodoroEntry, eyeEntry] }), NOW_MS);
+
+    expect(el.chipsEl.textContent).toContain("Eye break");
+    expect(el.chipsEl.textContent).not.toContain("Pomodoro");
+  });
+
+  it("hides the box and returns to a single hero when Pomodoro isn't enabled", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ secondary: [pomodoroEntry] }), NOW_MS);
+    view.renderTimers(model({ secondary: [] }), NOW_MS);
+
+    expect(el.pomodoroHeroEl.hidden).toBe(true);
+    expect(el.heroDotsEl.hidden).toBe(true);
+    expect(el.heroCarouselEl.classList.contains("hero-single")).toBe(true);
+  });
+
+  it("tints the box yellow during a break and not during focus", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, phase: "break" }] }), NOW_MS);
+    expect(el.pomodoroHeroEl.classList.contains("hero-pomodoro-break")).toBe(true);
+    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, phase: "focus" }] }), NOW_MS);
+    expect(el.pomodoroHeroEl.classList.contains("hero-pomodoro-break")).toBe(false);
+  });
+
+  it("dims an idle (not started) Pomodoro box", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, running: false }] }), NOW_MS);
+    expect(el.pomodoroHeroEl.classList.contains("hero-off")).toBe(true);
   });
 });

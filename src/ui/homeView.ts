@@ -3,6 +3,7 @@ import { formatClockTime, formatCountdown } from "../core/format";
 import type { HydrationHeroState, TimerRowModel } from "../core/timerRow";
 import { entryOn, goalStreak, lastNDays, monthToDate, yearToDate, type DailyLog } from "../core/waterLog";
 import type { PauseReason } from "../ipc";
+import { initHeroCarousel } from "./heroCarousel";
 import { mountWaterEntry, type WaterEntryHandle } from "./waterEntry";
 
 const RING_RADIUS = 54;
@@ -23,6 +24,13 @@ export interface HomeViewElements {
   heroEl: HTMLElement;
   heroLabelEl: HTMLElement;
   heroCountdownEl: HTMLElement;
+  /** The Pomodoro box beside the hydration hero — see renderTimers. */
+  pomodoroHeroEl: HTMLElement;
+  pomodoroHeroLabelEl: HTMLElement;
+  pomodoroHeroCountdownEl: HTMLElement;
+  heroCarouselEl: HTMLElement;
+  heroTrackEl: HTMLElement;
+  heroDotsEl: HTMLElement;
   chipsEl: HTMLElement;
   ringContainerEl: HTMLElement;
   barsContainerEl: HTMLElement;
@@ -201,6 +209,11 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   const waterEntry: WaterEntryHandle = mountWaterEntry(el.waterEntryContainerEl, options.bottleOz, (oz) =>
     options.onWaterLogged(oz, Date.now()),
   );
+  const carousel = initHeroCarousel({
+    carouselEl: el.heroCarouselEl,
+    trackEl: el.heroTrackEl,
+    dotsEl: el.heroDotsEl,
+  });
   let pauseReason: PauseReason | null = null;
   /** Previous hero state, so the menu below reacts to running/not-running TRANSITIONS rather than being re-asserted on every tick. `null` until the first render. */
   let lastHeroState: HydrationHeroState | null = null;
@@ -274,8 +287,24 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       // Pause button sitting over an idle hero is dead weight.
       el.pauseBtn.hidden = !anyArmed;
 
+      // Pomodoro gets its own big box beside the hydration hero (so the focus
+      // timer is readable at a glance) and drops out of the chip row; it only
+      // exists while Pomodoro is enabled, which is exactly when timerRowModel
+      // includes it in `secondary`.
+      const pomodoro = secondary.find((entry) => entry.kind === "pomodoro");
+      carousel.setSlideVisible(1, pomodoro !== undefined);
+      if (pomodoro) {
+        el.pomodoroHeroEl.classList.toggle("hero-off", !pomodoro.running);
+        el.pomodoroHeroEl.classList.toggle("hero-pomodoro-break", pomodoro.phase === "break");
+        el.pomodoroHeroLabelEl.textContent =
+          pomodoro.running && pauseReason !== null ? hydrationHeroLabel(pauseReason) : pomodoro.label;
+        el.pomodoroHeroCountdownEl.textContent = formatCountdown(pomodoro.displayMs);
+      }
+
       el.chipsEl.replaceChildren(
-        ...secondary.map((entry) => {
+        ...secondary
+          .filter((entry) => entry.kind !== "pomodoro")
+          .map((entry) => {
           const chipEl = document.createElement("span");
           chipEl.className = entry.running ? "reminder-chip" : "reminder-chip reminder-chip-idle";
           chipEl.textContent = `${entry.label} ${formatCountdown(entry.displayMs)}`;
@@ -326,6 +355,7 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       el.pauseBtn.textContent = isPaused ? "Resume" : "Pause";
       el.pauseBtn.classList.toggle("pause-btn-active", isPaused);
       el.heroEl.classList.toggle("hero-paused", isPaused);
+      el.pomodoroHeroEl.classList.toggle("hero-paused", isPaused);
     },
   };
 }
