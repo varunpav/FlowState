@@ -668,59 +668,81 @@ h1 {
   gap: 0.4em;
 }
 
-/* Home is three equal columns: now playing, the timer, then timer & stats.
-   The wordmark spans the top. */
+/* Home is one neat rectangle split in half: the timer, its buttons and a
+   skinny player on the left, timer & stats on the right. Both halves stretch to
+   the same height, so their tops and bottoms line up. The wordmark spans the
+   top. */
 .home-layout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 1.1em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1em;
   row-gap: 0.8em;
   align-content: center;
-  align-items: center;
-  justify-items: center;
-  padding: 3vh 1.1em;
+  align-items: stretch;
+  width: 100%;
+  max-width: 62em;
+  margin: 0 auto;
+  padding: 3vh 1.2em;
 }
 
 .home-layout .brand {
   grid-column: 1 / -1;
+  justify-self: center;
 }
 
 .home-column {
   /* Lets the countdown and the stats card size themselves to their column. */
   container-type: inline-size;
-  width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.6em;
+  gap: 0.7em;
 }
 
-/* Too narrow for thirds: stack, timer first. */
+/* The timer box soaks up whatever height the stats panel has to spare. */
+.home-timer .hero-carousel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+}
+
+.home-timer .hero-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-timer .hero-track {
+  flex: 1;
+}
+
+.home-timer .home-controls,
+.home-stats .home-panel {
+  max-width: none;
+}
+
+.home-stats .home-panel {
+  flex: 1;
+  justify-content: center;
+}
+
+/* Too narrow for halves: stack. */
 @media (max-width: 720px) {
   .home-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .home-center {
-    order: 1;
-  }
-  .home-left {
-    order: 2;
-  }
-  .home-right {
-    order: 3;
-  }
 }
 
-/* Now playing: a vertical player filling the left third. */
-.media-card {
+/* Now playing: a skinny one-line player under the buttons. Its height is fixed
+   by the art, so it doesn't change between tracks or when nothing's playing. */
+.media-bar {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 0.7em;
   width: 100%;
-  max-width: 20em;
-  padding: 1em;
+  padding: 0.5em 0.7em;
   background: var(--tan-surface);
   border: 1px solid var(--tan-border);
   border-radius: var(--radius);
@@ -728,11 +750,10 @@ h1 {
 }
 
 .media-art {
-  width: 100%;
-  max-width: 13em;
-  aspect-ratio: 1;
+  width: 2.8em;
+  height: 2.8em;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   object-fit: cover;
 }
 
@@ -750,13 +771,14 @@ h1 {
 }
 
 .media-art-placeholder svg {
-  width: 3em;
-  height: 3em;
+  width: 1.3em;
+  height: 1.3em;
 }
 
 .media-text {
-  width: 100%;
+  flex: 1;
   min-width: 0;
+  text-align: left;
 }
 
 .media-title,
@@ -769,26 +791,30 @@ h1 {
 }
 
 .media-title {
+  font-size: 0.9em;
   font-weight: 600;
 }
 
 .media-artist {
-  font-size: 0.85em;
+  font-size: 0.78em;
   color: var(--ink-soft);
-  /* Keeps the card the same height when a track has no artist. */
-  min-height: 1.35em;
+}
+
+/* No artist (or nothing playing): the title centres against the art. */
+.media-artist:empty {
+  display: none;
 }
 
 .media-buttons {
   display: flex;
   align-items: center;
-  gap: 0.5em;
+  gap: 0.2em;
   flex-shrink: 0;
 }
 
 .media-btn {
-  width: 2.6em;
-  height: 2.6em;
+  width: 2.3em;
+  height: 2.3em;
   padding: 0;
   display: flex;
   align-items: center;
@@ -831,7 +857,7 @@ h1 {
 }
 
 /* Everything that's setup-time (the interval slider) or at-a-glance (the water
-   card), always open in the right third. */
+   card), always open in the right half. */
 .home-panel {
   display: flex;
   flex-direction: column;
@@ -843,6 +869,12 @@ h1 {
   border: 1px solid var(--tan-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+/* Fill the panel edge to edge. */
+.home-panel .interval-card,
+.home-panel .water-card {
+  max-width: none;
 }
 
 .home-panel-title {
@@ -1108,7 +1140,7 @@ h1 {
 
 .settings-view {
   margin: 0 auto;
-  max-width: 30em;
+  max-width: 45em;
   padding: 6vh 1em 2em 1em;
   display: flex;
   flex-direction: column;

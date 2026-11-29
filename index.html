@@ -53,33 +53,7 @@
           <h1 class="wordmark">Flow State</h1>
         </div>
 
-        <div class="home-column home-left">
-          <!-- Controls whatever Windows says is playing. -->
-          <div class="media-card">
-            <img class="media-art" id="media-art" alt="" hidden />
-            <span class="media-art media-art-placeholder" id="media-art-placeholder">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-            </span>
-            <div class="media-text">
-              <p class="media-title" id="media-title">Nothing playing</p>
-              <p class="media-artist" id="media-artist"></p>
-            </div>
-            <div class="media-buttons">
-              <button type="button" class="media-btn" id="media-prev" aria-label="Previous track" disabled>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
-              </button>
-              <button type="button" class="media-btn media-btn-main" id="media-toggle" aria-label="Play" disabled>
-                <svg class="media-icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-                <svg class="media-icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
-              </button>
-              <button type="button" class="media-btn" id="media-next" aria-label="Next track" disabled>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="home-column home-center">
+        <div class="home-column home-timer">
           <div class="hero-carousel">
             <div class="hero-stage">
               <div class="hero-track" id="hero-track" tabindex="0">
@@ -120,38 +94,62 @@
             <button id="start-timer" type="button" class="takeover-confirm">Start timer</button>
             <button id="pause-toggle" type="button" class="pause-btn">Pause</button>
           </div>
+
+          <!-- Controls whatever Windows says is playing. -->
+          <div class="media-bar">
+            <img class="media-art" id="media-art" alt="" hidden />
+            <span class="media-art media-art-placeholder" id="media-art-placeholder">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </span>
+            <div class="media-text">
+              <p class="media-title" id="media-title">Nothing playing</p>
+              <p class="media-artist" id="media-artist"></p>
+            </div>
+            <div class="media-buttons">
+              <button type="button" class="media-btn" id="media-prev" aria-label="Previous track" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
+              </button>
+              <button type="button" class="media-btn media-btn-main" id="media-toggle" aria-label="Play" disabled>
+                <svg class="media-icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <svg class="media-icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              </button>
+              <button type="button" class="media-btn" id="media-next" aria-label="Next track" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="home-column home-right">
+        <div class="home-column home-stats">
           <div class="home-panel">
             <h2 class="home-panel-title">Timer &amp; stats</h2>
-              <div class="interval-card">
-                <div class="row">
-                  <input
-                    id="hydration-interval-slider"
-                    type="range"
-                    min="5"
-                    max="240"
-                    step="5"
-                    value="120"
-                    aria-label="Hydration interval in minutes"
-                  />
-                  <span id="hydration-interval-value" class="interval-slider-value">120 min</span>
-                </div>
+            <div class="interval-card">
+              <div class="row">
+                <input
+                  id="hydration-interval-slider"
+                  type="range"
+                  min="5"
+                  max="240"
+                  step="5"
+                  value="120"
+                  aria-label="Hydration interval in minutes"
+                />
+                <span id="hydration-interval-value" class="interval-slider-value">120 min</span>
               </div>
+            </div>
 
-              <div class="water-card">
-                <div class="water-card-row">
-                  <div class="ring-container" id="water-ring"></div>
-                  <div class="water-stats">
-                    <div class="bars-container" id="water-bars"></div>
-                    <p class="water-streak" id="water-streak">Streak 0 days</p>
-                  </div>
+            <div class="water-card">
+              <div class="water-card-row">
+                <div class="ring-container" id="water-ring"></div>
+                <div class="water-stats">
+                  <div class="bars-container" id="water-bars"></div>
+                  <p class="water-streak" id="water-streak">Streak 0 days</p>
                 </div>
-                <div id="home-water-entry"></div>
-                <p class="water-range-stat" id="water-month-stats"></p>
-                <p class="water-range-stat" id="water-year-stats"></p>
               </div>
+              <div id="home-water-entry"></div>
+              <p class="water-range-stat" id="water-month-stats"></p>
+              <p class="water-range-stat" id="water-year-stats"></p>
+            </div>
           </div>
         </div>
       </main>
