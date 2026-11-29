@@ -85,6 +85,26 @@ fn set_pause_threshold_seconds(state: State<SchedulerState>, seconds: u64) {
     lock_recover(&state.inner).pause_threshold_seconds = scheduler::clamp_pause_threshold(seconds);
 }
 
+/// The app's own full-screen button. Remembered so a takeover, which forces
+/// full screen while it's up, hands back the same mode when it's dismissed.
+/// While a takeover is up the window is already full screen, so only the flag
+/// changes then.
+#[tauri::command]
+fn set_app_fullscreen<R: Runtime>(app: AppHandle<R>, state: State<SchedulerState>, enabled: bool) -> Result<(), String> {
+    let takeover_up = {
+        let mut guard = lock_recover(&state.inner);
+        guard.user_fullscreen = enabled;
+        guard.active.is_some()
+    };
+    if takeover_up {
+        return Ok(());
+    }
+    match app.get_webview_window("main") {
+        Some(window) => window.set_fullscreen(enabled).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
 #[tauri::command]
 fn set_pause_media_during_takeover(state: State<SchedulerState>, enabled: bool) {
     lock_recover(&state.inner).pause_media_during_takeover = enabled;
@@ -169,6 +189,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_remaining_ms,
             set_pause_media_during_takeover,
+            set_app_fullscreen,
             media_now_playing,
             media_control,
             set_reminder_configs,

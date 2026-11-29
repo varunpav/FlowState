@@ -12,6 +12,7 @@ import { dayKeyOf, entryOn, logWater, removeWater } from "./core/waterLog";
 import {
   clearStartupApprovalBlock,
   getNowPlaying,
+  setAppFullscreen,
   getState,
   mediaControl,
   onReminderDue,
@@ -30,6 +31,7 @@ import { loadPomodoroState, loadSettings, savePomodoroState, saveSettings } from
 import { initErrorBanner, reportError } from "./ui/errorBanner";
 import { initHistoryView } from "./ui/historyView";
 import { initHomeView } from "./ui/homeView";
+import { initFullscreenToggle } from "./ui/fullscreen";
 import { initMediaBar } from "./ui/mediaBar";
 import { initTodoList } from "./ui/todoList";
 import { loadTodos, saveTodos } from "./todoStore";
@@ -138,6 +140,16 @@ async function boot() {
     tabHistoryBtn.classList.toggle("tab-btn-active", tab === "history");
     tabSettingsBtn.classList.toggle("tab-btn-active", tab === "settings");
   }
+
+  initFullscreenToggle(
+    { buttonEl: document.querySelector("#fullscreen-toggle")! },
+    {
+      setFullscreen: setAppFullscreen,
+      // A takeover owns the keyboard (and the screen) while it's up.
+      isBlocked: () => !document.querySelector<HTMLElement>("#takeover-overlay")!.hidden,
+      onError: reportError,
+    },
+  );
 
   const settings = await loadSettings();
 

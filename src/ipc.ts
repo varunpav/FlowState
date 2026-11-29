@@ -87,6 +87,11 @@ export function mediaControl(action: MediaAction): Promise<void> {
   return invoke("media_control", { action });
 }
 
+/** The app's own full-screen mode (hides the title bar; the sidebar is hidden by CSS). */
+export function setAppFullscreen(enabled: boolean): Promise<void> {
+  return invoke("set_app_fullscreen", { enabled });
+}
+
 export function setPause(reason: PauseReason | null): Promise<void> {
   return invoke("set_pause", { reason });
 }

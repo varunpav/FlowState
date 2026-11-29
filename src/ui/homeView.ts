@@ -255,7 +255,10 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   const panes = Array.from(el.panelEl.querySelectorAll<HTMLElement>(".home-pane"));
   function showPane(index: number) {
     for (const pane of panes) pane.hidden = Number(pane.dataset["pane"]) !== index;
-    el.containerEl.dataset["accent"] = ACCENTS[index] ?? ACCENTS[0];
+    const accent = ACCENTS[index] ?? ACCENTS[0];
+    el.containerEl.dataset["accent"] = accent;
+    // On <body> too, so the sidebar (outside the home view) picks up the colour.
+    el.containerEl.ownerDocument.body.dataset["accent"] = accent;
   }
   showPane(carousel.activeIndex());
 

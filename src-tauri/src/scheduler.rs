@@ -159,6 +159,10 @@ pub struct SchedulerInner {
     /// Mirrors the Settings "Pause music during alerts" switch (pushed via
     /// `set_pause_media_during_takeover`) — see `media.rs`.
     pub pause_media_during_takeover: bool,
+    /// The full-screen mode the user picked with the app's own button (via
+    /// `set_app_fullscreen`). A takeover forces full screen; releasing it
+    /// returns to this instead of always dropping back to a normal window.
+    pub user_fullscreen: bool,
 }
 
 impl Default for SchedulerInner {
@@ -175,6 +179,7 @@ impl Default for SchedulerInner {
             last_tick_ms: 0,
             pause: None,
             pause_media_during_takeover: true,
+            user_fullscreen: false,
         }
     }
 }
@@ -574,20 +579,21 @@ fn perform_takeover<R: Runtime>(app: &AppHandle<R>) {
 /// identical either way; they only differ in what budget TS sets afterward.
 /// Idempotent: a no-op unless a takeover is actually active.
 pub fn release_takeover<R: Runtime>(app: &AppHandle<R>, state: &SchedulerState) {
-    {
+    let user_fullscreen = {
         let mut guard = lock_recover(&state.inner);
         if guard.active.is_none() {
             return;
         }
         guard.active = None;
         guard.hold_until_ms = now_ms() + HOLD_MS;
-    }
+        guard.user_fullscreen
+    };
     // Unconditional: a no-op unless we actually paused something, and still
     // correct if the setting was switched off mid-takeover.
     crate::media::resume_paused(&app.state::<crate::media::MediaState>());
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.request_user_attention(None);
-        let _ = window.set_fullscreen(false);
+        let _ = window.set_fullscreen(user_fullscreen);
         let _ = window.set_always_on_top(false);
         // Deliberately no hide() — confirm/snooze should leave the window
         // exactly where it was (a normal window), not banish it to the

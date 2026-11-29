@@ -58,6 +58,61 @@ body {
   min-width: 0;
 }
 
+/* Full screen: the window drops its title bar (Rust) and the app drops its
+   sidebar, so it's just the content. */
+.app-fullscreen .rail {
+  display: none;
+}
+
+.fullscreen-toggle {
+  position: fixed;
+  top: 0.9em;
+  right: 1em;
+  z-index: 50;
+  width: 2.4em;
+  height: 2.4em;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--tan-border);
+  border-radius: 12px;
+  background: rgba(255, 252, 244, 0.75);
+  color: var(--ink-soft);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+}
+
+.fullscreen-toggle:hover {
+  background: var(--tan-surface);
+  color: var(--ink);
+}
+
+.fullscreen-toggle svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.fullscreen-icon-exit,
+.app-fullscreen .fullscreen-icon-enter {
+  display: none;
+}
+
+.app-fullscreen .fullscreen-icon-exit {
+  display: block;
+}
+
+/* Out of the way while full screen until the pointer goes looking for it. */
+.app-fullscreen .fullscreen-toggle {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+.app-fullscreen .fullscreen-toggle:hover,
+.app-fullscreen .fullscreen-toggle:focus-visible {
+  opacity: 1;
+}
+
 .error-banner {
   position: sticky;
   top: 0;
@@ -426,7 +481,7 @@ h1 {
 
 .hero-dot-active {
   width: 18px;
-  background: var(--blue);
+  background: var(--accent-solid, var(--blue));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1755,18 +1810,26 @@ input:focus-visible {
 
 /* ---------- Home: per-box tint ----------
    The page and the right panel take a light wash of the colour of the box in
-   view. */
+   view. The variables live on <body> (homeView sets body[data-accent]) so the
+   sidebar, which sits outside the home view, follows the same colour. */
+body,
 .home-layout {
   --accent: var(--blue-dark);
+  --accent-solid: var(--blue);
   --accent-soft: #e8f2f6;
   --accent-page: #eef4f3;
   --accent-panel: #f8fbfb;
   --accent-line: #cfe2ea;
+}
+
+.home-layout {
   background-color: var(--accent-page);
   transition: background-color 0.35s ease;
 }
 
+body[data-accent="pomodoro"],
 .home-layout[data-accent="pomodoro"] {
+  --accent-solid: #d9483b;
   --accent: #b3362b;
   --accent-soft: #fbe3df;
   --accent-page: #fbefec;
@@ -1774,16 +1837,20 @@ input:focus-visible {
   --accent-line: #f1cdc6;
 }
 
+body[data-accent="eye"],
 .home-layout[data-accent="eye"] {
   --accent: #9a6a06;
+  --accent-solid: #c99a17;
   --accent-soft: #fbefc8;
   --accent-page: #fcf5df;
   --accent-panel: #fffcf1;
   --accent-line: #efdca4;
 }
 
+body[data-accent="stand"],
 .home-layout[data-accent="stand"] {
   --accent: #23704a;
+  --accent-solid: #2f9461;
   --accent-soft: #dcf0e4;
   --accent-page: #ecf6ef;
   --accent-panel: #f8fcf9;
@@ -1817,6 +1884,64 @@ input:focus-visible {
 .home-layout .home-panel-title {
   color: var(--accent);
   transition: color 0.35s ease;
+}
+
+.home-layout .home-controls .pause-btn:not(.pause-btn-active):not(:disabled) {
+  color: var(--accent);
+}
+
+/* Pause (when it's holding the timer as Resume) in the box's colour. */
+.home-layout .home-controls .pause-btn-active,
+.home-layout.home-running .home-controls .pause-btn-active {
+  background-color: var(--accent-solid);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.home-layout .home-controls .pause-btn-active:hover,
+.home-layout.home-running .home-controls .pause-btn-active:hover {
+  background-color: var(--accent);
+}
+
+/* Media buttons: icons in the box's colour, the play/pause ring too. */
+.home-layout .media-btn:not(:disabled) {
+  color: var(--accent);
+}
+
+.home-layout .media-btn:not(:disabled):hover {
+  background-color: var(--accent-soft);
+}
+
+.home-layout .media-btn-main {
+  border-color: var(--accent-line);
+}
+
+.home-layout .media-btn-main:not(:disabled) {
+  border-color: var(--accent);
+}
+
+/* Sidebar: the selected tab and hovers follow the box's colour. */
+.tab-btn:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tab-btn-active,
+.tab-btn-active:hover {
+  background-color: var(--accent-solid);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.tab-btn-active:hover {
+  background-color: var(--accent);
+}
+
+.tab-btn {
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.2s ease;
 }
 
 .home-layout .home-panel .water-card {
