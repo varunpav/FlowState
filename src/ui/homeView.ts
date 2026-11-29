@@ -253,9 +253,14 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   // The right panel and the page tint follow whichever box is in view:
   // hydration stats, the Pomodoro to-do list, then the eye break and stand up notes.
   const panes = Array.from(el.panelEl.querySelectorAll<HTMLElement>(".home-pane"));
+  /** A Pomodoro break gets its own (maroon) colour, on the box and everywhere the accent goes. */
+  let pomodoroOnBreak = false;
+  let shownIndex = 0;
   function showPane(index: number) {
+    shownIndex = index;
     for (const pane of panes) pane.hidden = Number(pane.dataset["pane"]) !== index;
-    const accent = ACCENTS[index] ?? ACCENTS[0];
+    const base = ACCENTS[index] ?? ACCENTS[0];
+    const accent = base === "pomodoro" && pomodoroOnBreak ? "pomodoro-break" : base;
     el.containerEl.dataset["accent"] = accent;
     // On <body> too, so the sidebar (outside the home view) picks up the colour.
     el.containerEl.ownerDocument.body.dataset["accent"] = accent;
@@ -334,7 +339,13 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
         const running = entry?.running ?? false;
         const phase = entry?.phase;
         boxEl.classList.toggle("hero-off", !running);
-        if (kind === "pomodoro") boxEl.classList.toggle("hero-pomodoro-break", phase === "break");
+        if (kind === "pomodoro") {
+          boxEl.classList.toggle("hero-pomodoro-break", phase === "break");
+          if (pomodoroOnBreak !== (phase === "break")) {
+            pomodoroOnBreak = phase === "break";
+            showPane(shownIndex);
+          }
+        }
         if (!entry) labelEl.textContent = `${REMINDER_LABELS[kind]} off`;
         else if (running && pauseReason !== null) labelEl.textContent = hydrationHeroLabel(pauseReason);
         else labelEl.textContent = entry.label;

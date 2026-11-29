@@ -417,19 +417,21 @@ h1 {
   border-color: #9c2c22;
 }
 
-/* Yellow: a Pomodoro break, and eye break. */
-.hero-pomodoro.hero-pomodoro-break,
+/* Maroon: a Pomodoro break. */
+.hero-pomodoro.hero-pomodoro-break {
+  background: linear-gradient(160deg, #a3394f 0%, #5e1626 100%);
+  border-color: #4e111f;
+}
+
 .hero-eye {
   background: linear-gradient(160deg, #f7d56a 0%, #d99a14 100%);
   border-color: #b9800f;
 }
 
-.hero-pomodoro.hero-pomodoro-break .hero-label,
 .hero-eye .hero-label {
   color: rgba(70, 45, 0, 0.8);
 }
 
-.hero-pomodoro.hero-pomodoro-break .hero-countdown,
 .hero-eye .hero-countdown {
   color: #3d2800;
 }
@@ -1835,6 +1837,16 @@ body[data-accent="pomodoro"],
   --accent-page: #fbefec;
   --accent-panel: #fff9f7;
   --accent-line: #f1cdc6;
+}
+
+body[data-accent="pomodoro-break"],
+.home-layout[data-accent="pomodoro-break"] {
+  --accent-solid: #8a2238;
+  --accent: #6e1a2c;
+  --accent-soft: #f3dde2;
+  --accent-page: #f6eaed;
+  --accent-panel: #fdf8f9;
+  --accent-line: #e6c3cb;
 }
 
 body[data-accent="eye"],
