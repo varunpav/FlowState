@@ -1732,3 +1732,453 @@ input:focus-visible {
   border-color: var(--blue-dark);
   box-shadow: 0 0 0 3px var(--blue-light);
 }
+
+/* ---------- Home: per-box tint ----------
+   The page and the right panel take a light wash of the colour of the box in
+   view. */
+.home-layout {
+  --accent: var(--blue-dark);
+  --accent-soft: #e8f2f6;
+  --accent-page: #eef4f3;
+  --accent-panel: #f8fbfb;
+  --accent-line: #cfe2ea;
+  background-color: var(--accent-page);
+  transition: background-color 0.35s ease;
+}
+
+.home-layout[data-accent="pomodoro"] {
+  --accent: #b3362b;
+  --accent-soft: #fbe3df;
+  --accent-page: #fbefec;
+  --accent-panel: #fff9f7;
+  --accent-line: #f1cdc6;
+}
+
+.home-layout[data-accent="eye"] {
+  --accent: #9a6a06;
+  --accent-soft: #fbefc8;
+  --accent-page: #fcf5df;
+  --accent-panel: #fffcf1;
+  --accent-line: #efdca4;
+}
+
+.home-layout[data-accent="stand"] {
+  --accent: #23704a;
+  --accent-soft: #dcf0e4;
+  --accent-page: #ecf6ef;
+  --accent-panel: #f8fcf9;
+  --accent-line: #c6e3d1;
+}
+
+.home-layout .home-panel,
+.home-layout .media-bar,
+.home-layout.home-running .home-controls button:not(.pause-btn-active),
+.home-layout .home-controls button:not(.pause-btn-active) {
+  background-color: var(--accent-panel);
+  border-color: var(--accent-line);
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease;
+}
+
+.home-layout .home-panel-title {
+  color: var(--accent);
+  transition: color 0.35s ease;
+}
+
+.home-layout .home-panel .water-card {
+  border-top-color: var(--accent-line);
+}
+
+.home-layout .water-range-stats .water-range-stat {
+  background: var(--accent-soft);
+}
+
+.home-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  flex: 1;
+  min-height: 0;
+}
+
+.home-pane[hidden] {
+  display: none;
+}
+
+/* The hydration pane keeps its water section stretching to the bottom. */
+.home-pane[data-pane="0"] .water-card {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-layout,
+  .home-layout .home-panel,
+  .home-layout .media-bar,
+  .home-layout .home-controls button,
+  .home-layout .home-panel-title {
+    transition: none;
+  }
+}
+
+/* ---------- To-do (Pomodoro) ---------- */
+.todo-pane {
+  position: relative;
+}
+
+.todo-add {
+  display: flex;
+  gap: 0.5em;
+}
+
+.todo-add input {
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  border-color: var(--accent-line);
+}
+
+.todo-add input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.todo-add-due {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.5em 0.8em;
+  border-color: var(--accent-line);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.todo-add-due svg,
+.todo-due svg {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+.todo-add-due:not([data-status="none"]) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.todo-add-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.todo-add-btn:hover {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+
+.todo-due-menu {
+  position: absolute;
+  z-index: 20;
+  width: 15em;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35em;
+  padding: 0.6em;
+  background: #fff;
+  border: 1px solid var(--tan-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+}
+
+.todo-due-menu[hidden] {
+  display: none;
+}
+
+.todo-due-menu button {
+  padding: 0.45em 0.5em;
+  font-size: 0.85em;
+  border-color: var(--tan-border);
+  color: var(--ink);
+  background: var(--tan-surface);
+}
+
+.todo-due-menu button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* The sixth chip: a Calendar button over a hidden date input, whose picker
+   pops up anchored to it. */
+.todo-due-pick {
+  position: relative;
+  display: flex;
+}
+
+.todo-due-pick button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+}
+
+.todo-due-pick svg {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+.todo-due-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.55em 0.6em;
+  background: #fff;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  text-align: left;
+  transition: opacity 0.2s;
+}
+
+.todo-check {
+  width: 1.4em;
+  height: 1.4em;
+  flex-shrink: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: transparent;
+}
+
+.todo-check svg {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+.todo-check:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.todo-done .todo-check {
+  background: var(--accent);
+  color: #fff;
+}
+
+.todo-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.todo-done {
+  opacity: 0.55;
+}
+
+.todo-done .todo-text {
+  text-decoration: line-through;
+}
+
+.todo-edit {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2em 0.4em;
+}
+
+.todo-due {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  flex-shrink: 0;
+  padding: 0.2em 0.55em;
+  font-size: 0.78em;
+  border-radius: 999px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+/* An undated task only shows the calendar icon, and only on hover. */
+.todo-due[data-status="none"] {
+  opacity: 0;
+}
+
+.todo-item:hover .todo-due[data-status="none"],
+.todo-due[data-status="none"]:focus-visible {
+  opacity: 0.7;
+}
+
+.todo-due[data-status="overdue"] {
+  background: #fbe0dc;
+  color: #a1281d;
+}
+
+.todo-due[data-status="today"] {
+  background: #fdefc7;
+  color: #8a5a00;
+}
+
+.todo-due[data-status="soon"] {
+  background: var(--blue-light);
+  color: var(--blue-dark);
+}
+
+.todo-due[data-status="later"] {
+  background: var(--tan-surface-sunken);
+}
+
+.todo-done .todo-due {
+  background: transparent;
+}
+
+.todo-remove {
+  flex-shrink: 0;
+  width: 1.6em;
+  height: 1.6em;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 1.2em;
+  line-height: 1;
+  opacity: 0;
+}
+
+.todo-item:hover .todo-remove,
+.todo-remove:focus-visible {
+  opacity: 1;
+}
+
+.todo-remove:hover {
+  background: #fbe0dc;
+  color: #a1281d;
+}
+
+.todo-empty {
+  margin: auto 0;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.todo-empty[hidden] {
+  display: none;
+}
+
+.todo-clear {
+  align-self: flex-end;
+  padding: 0.3em 0.8em;
+  font-size: 0.85em;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.todo-clear[hidden] {
+  display: none;
+}
+
+/* ---------- Eye break / stand up notes ---------- */
+.info-pane {
+  gap: 1.3em;
+}
+
+/* Title stays at the top like the other panes; the rest sits centred below it. */
+.info-pane > .home-panel-title,
+.info-pane > .info-why {
+  margin-bottom: auto;
+}
+
+.info-hero {
+  margin: 0;
+  font-size: 3.4em;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.info-hero span {
+  opacity: 0.4;
+}
+
+.info-hero-words {
+  font-size: 2.2em;
+}
+
+.info-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+}
+
+.info-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.7em 0.9em;
+  background: var(--accent-soft);
+  border-radius: 14px;
+  text-align: left;
+}
+
+.info-steps p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.info-step-icon {
+  width: 2.2em;
+  height: 2.2em;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--accent);
+}
+
+.info-step-icon svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.info-why {
+  margin: 0;
+  font-size: 0.88em;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}

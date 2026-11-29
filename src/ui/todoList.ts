@@ -1,0 +1,249 @@
+import {
+  addTodo,
+  clearCompleted,
+  dueLabel,
+  dueStatus,
+  editTodo,
+  isDayKey,
+  quickDue,
+  removeTodo,
+  setDue,
+  sortTodos,
+  toggleTodo,
+  type QuickDue,
+  type Todo,
+} from "../core/todos";
+
+export interface TodoListElements {
+  /** The pane the due menu floats inside (positioned relative to it). */
+  paneEl: HTMLElement;
+  inputEl: HTMLInputElement;
+  addDueBtn: HTMLButtonElement;
+  addDueLabelEl: HTMLElement;
+  addBtn: HTMLButtonElement;
+  /** Holds `[data-due]` chip buttons plus one `input[type=date]`. */
+  dueMenuEl: HTMLElement;
+  listEl: HTMLElement;
+  emptyEl: HTMLElement;
+  clearBtn: HTMLButtonElement;
+}
+
+export interface TodoListOptions {
+  initial: readonly Todo[];
+  todayKey: string;
+  onChange: (todos: Todo[]) => void;
+  now?: () => number;
+  newId?: () => string;
+}
+
+export interface TodoList {
+  setTodayKey(todayKey: string): void;
+}
+
+const CHECK_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const CALENDAR_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+
+function defaultId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * The Pomodoro pane's to-do list. Owns its own list state; every change is
+ * handed to `onChange` for saving. The due menu is shared between the add row
+ * and each task's due pill — whichever opened it receives the pick.
+ */
+export function initTodoList(el: TodoListElements, options: TodoListOptions): TodoList {
+  const now = options.now ?? Date.now;
+  const newId = options.newId ?? defaultId;
+  let todos: Todo[] = [...options.initial];
+  let todayKey = options.todayKey;
+  let addDue: string | null = null;
+  /** Who the open due menu is choosing for: the add row, or a task id. */
+  let menuTarget: "add" | string | null = null;
+  let editingId: string | null = null;
+
+  const dateInput = el.dueMenuEl.querySelector<HTMLInputElement>('input[type="date"]');
+
+  function commit(next: Todo[]) {
+    todos = next;
+    render();
+    options.onChange(todos);
+  }
+
+  function renderAddDue() {
+    el.addDueLabelEl.textContent = addDue === null ? "Due" : dueLabel(addDue, todayKey);
+    el.addDueBtn.dataset["status"] = dueStatus(addDue, todayKey);
+  }
+
+  function rowFor(todo: Todo): HTMLLIElement {
+    const li = document.createElement("li");
+    li.className = "todo-item";
+    li.classList.toggle("todo-done", todo.done);
+    li.dataset["id"] = todo.id;
+
+    const check = document.createElement("button");
+    check.type = "button";
+    check.className = "todo-check";
+    check.setAttribute("role", "checkbox");
+    check.setAttribute("aria-checked", String(todo.done));
+    check.setAttribute("aria-label", todo.done ? `Mark "${todo.text}" not done` : `Mark "${todo.text}" done`);
+    check.innerHTML = CHECK_SVG;
+    check.addEventListener("click", () => commit(toggleTodo(todos, todo.id)));
+
+    let textEl: HTMLElement;
+    if (editingId === todo.id) {
+      const input = document.createElement("input");
+      input.className = "todo-edit";
+      input.value = todo.text;
+      input.setAttribute("aria-label", "Edit task");
+      let finished = false;
+      const finish = (save: boolean) => {
+        if (finished) return;
+        finished = true;
+        editingId = null;
+        if (save && input.value.trim() !== todo.text) commit(editTodo(todos, todo.id, input.value));
+        else render();
+      };
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") finish(true);
+        if (event.key === "Escape") finish(false);
+      });
+      input.addEventListener("blur", () => finish(true));
+      textEl = input;
+      queueMicrotask(() => {
+        input.focus();
+        input.select();
+      });
+    } else {
+      textEl = document.createElement("span");
+      textEl.className = "todo-text";
+      textEl.textContent = todo.text;
+      textEl.title = "Double-click to edit";
+      textEl.addEventListener("dblclick", () => {
+        editingId = todo.id;
+        render();
+      });
+    }
+
+    const due = document.createElement("button");
+    due.type = "button";
+    due.className = "todo-due";
+    due.dataset["status"] = dueStatus(todo.due, todayKey);
+    due.innerHTML = CALENDAR_SVG;
+    const dueText = document.createElement("span");
+    dueText.textContent = todo.due === null ? "" : dueLabel(todo.due, todayKey);
+    due.append(dueText);
+    due.setAttribute("aria-label", todo.due === null ? "Set a due date" : `Due ${dueLabel(todo.due, todayKey)}`);
+    due.addEventListener("click", (event) => {
+      event.stopPropagation();
+      openMenu(todo.id, due, todo.due);
+    });
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "todo-remove";
+    remove.setAttribute("aria-label", `Delete "${todo.text}"`);
+    remove.textContent = "×";
+    remove.addEventListener("click", () => commit(removeTodo(todos, todo.id)));
+
+    li.append(check, textEl, due, remove);
+    return li;
+  }
+
+  function render() {
+    el.listEl.replaceChildren(...sortTodos(todos).map(rowFor));
+    el.emptyEl.hidden = todos.length > 0;
+    el.clearBtn.hidden = !todos.some((t) => t.done);
+    renderAddDue();
+  }
+
+  function openMenu(target: "add" | string, anchor: HTMLElement, current: string | null) {
+    if (menuTarget === target && !el.dueMenuEl.hidden) {
+      closeMenu();
+      return;
+    }
+    menuTarget = target;
+    if (dateInput) dateInput.value = current ?? "";
+    el.dueMenuEl.hidden = false;
+    // Float just under whatever opened it, kept inside the pane.
+    const pane = el.paneEl.getBoundingClientRect();
+    const box = anchor.getBoundingClientRect();
+    el.dueMenuEl.style.top = `${box.bottom - pane.top + el.paneEl.scrollTop + 6}px`;
+    const menuWidth = el.dueMenuEl.offsetWidth || 0;
+    const left = Math.min(box.left - pane.left, Math.max(0, pane.width - menuWidth));
+    el.dueMenuEl.style.left = `${Math.max(0, left)}px`;
+  }
+
+  function closeMenu() {
+    menuTarget = null;
+    el.dueMenuEl.hidden = true;
+  }
+
+  function pick(due: string | null) {
+    if (menuTarget === "add") {
+      addDue = due;
+      renderAddDue();
+      el.inputEl.focus();
+    } else if (menuTarget !== null) {
+      commit(setDue(todos, menuTarget, due));
+    }
+    closeMenu();
+  }
+
+  function add() {
+    const text = el.inputEl.value;
+    if (!text.trim()) return;
+    el.inputEl.value = "";
+    const due = addDue;
+    addDue = null;
+    commit(addTodo(todos, text, due, now(), newId()));
+  }
+
+  el.inputEl.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") add();
+  });
+  el.addBtn.addEventListener("click", add);
+  el.addDueBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openMenu("add", el.addDueBtn, addDue);
+  });
+  el.clearBtn.addEventListener("click", () => commit(clearCompleted(todos)));
+
+  el.dueMenuEl.querySelectorAll<HTMLButtonElement>("[data-due]").forEach((chip) => {
+    chip.addEventListener("click", () => pick(quickDue(chip.dataset["due"] as QuickDue, todayKey)));
+  });
+  // The sixth chip opens the browser's own calendar; the date input itself stays out of sight.
+  el.dueMenuEl.querySelector<HTMLButtonElement>("[data-pick-date]")?.addEventListener("click", () => {
+    if (!dateInput) return;
+    try {
+      dateInput.showPicker();
+    } catch {
+      dateInput.focus();
+    }
+  });
+  dateInput?.addEventListener("change", () => {
+    if (isDayKey(dateInput.value)) pick(dateInput.value);
+  });
+  el.dueMenuEl.addEventListener("click", (event) => event.stopPropagation());
+  document.addEventListener("click", () => {
+    if (!el.dueMenuEl.hidden) closeMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !el.dueMenuEl.hidden) closeMenu();
+  });
+
+  closeMenu();
+  render();
+
+  return {
+    setTodayKey(next: string) {
+      if (next === todayKey) return;
+      todayKey = next;
+      render();
+    },
+  };
+}

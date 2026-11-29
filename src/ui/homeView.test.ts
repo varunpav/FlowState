@@ -17,7 +17,15 @@ function buildElements(): HomeViewElements {
     dot.className = "hero-dot";
     heroDotsEl.append(dot);
   }
+  const panelEl = document.createElement("div");
+  for (let i = 0; i < 4; i++) {
+    const pane = document.createElement("section");
+    pane.className = "home-pane";
+    pane.dataset["pane"] = String(i);
+    panelEl.append(pane);
+  }
   return {
+    panelEl,
     containerEl: document.createElement("main"),
     heroEl,
     heroLabelEl: document.createElement("p"),
@@ -286,5 +294,31 @@ describe("initHomeView — off-screen countdown", () => {
     view.renderTimers(pomodoro(60_000));
     view.renderTimers(pomodoro(25 * 60_000, false));
     expect(el.pomodoroHeroCountdownEl.textContent).toBe("00:00");
+  });
+});
+
+describe("initHomeView — right panel follows the box in view", () => {
+  const visiblePanes = (el: HomeViewElements) =>
+    Array.from(el.panelEl.querySelectorAll<HTMLElement>(".home-pane"))
+      .filter((p) => !p.hidden)
+      .map((p) => p.dataset["pane"]);
+
+  it("opens on the hydration pane and tint", () => {
+    const { el } = fixture();
+    expect(visiblePanes(el)).toEqual(["0"]);
+    expect(el.containerEl.dataset["accent"]).toBe("hydration");
+  });
+
+  it("swaps the pane and tint when another box comes forward", () => {
+    const { el } = fixture();
+    const dots = el.heroDotsEl.children;
+    (dots[1] as HTMLButtonElement).click();
+    expect(visiblePanes(el)).toEqual(["1"]);
+    expect(el.containerEl.dataset["accent"]).toBe("pomodoro");
+    (dots[2] as HTMLButtonElement).click();
+    expect(el.containerEl.dataset["accent"]).toBe("eye");
+    el.heroNextBtn.click();
+    expect(visiblePanes(el)).toEqual(["3"]);
+    expect(el.containerEl.dataset["accent"]).toBe("stand");
   });
 });

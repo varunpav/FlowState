@@ -31,6 +31,8 @@ import { initErrorBanner, reportError } from "./ui/errorBanner";
 import { initHistoryView } from "./ui/historyView";
 import { initHomeView } from "./ui/homeView";
 import { initMediaBar } from "./ui/mediaBar";
+import { initTodoList } from "./ui/todoList";
+import { loadTodos, saveTodos } from "./todoStore";
 import { initSettingsPanel } from "./ui/settingsPanel";
 import { initTakeover } from "./ui/takeover";
 
@@ -151,6 +153,27 @@ async function boot() {
   let pomodoroState = await loadPomodoroState();
   let dailyLog = await loadLog();
   let todayKey = dayKeyOf(Date.now(), localTzOffsetMinutes());
+  const todoList = initTodoList(
+    {
+      paneEl: document.querySelector(".todo-pane")!,
+      inputEl: document.querySelector("#todo-input")!,
+      addDueBtn: document.querySelector("#todo-add-due")!,
+      addDueLabelEl: document.querySelector("#todo-add-due-label")!,
+      addBtn: document.querySelector("#todo-add")!,
+      dueMenuEl: document.querySelector("#todo-due-menu")!,
+      listEl: document.querySelector("#todo-list")!,
+      emptyEl: document.querySelector("#todo-empty")!,
+      clearBtn: document.querySelector("#todo-clear")!,
+    },
+    {
+      initial: await loadTodos().catch((e) => {
+        reportError("Loading to-do list", e);
+        return [];
+      }),
+      todayKey,
+      onChange: (todos) => void saveTodos(todos).catch((e) => reportError("Saving to-do list", e)),
+    },
+  );
   let lastArmed: ArmedReminder[] = [];
   let lastSnapshot: ReminderSnapshot[] = [];
   let pauseReason: PauseReason | null = null;
@@ -277,6 +300,7 @@ async function boot() {
       heroDotsEl: document.querySelector("#hero-dots")!,
       heroPrevBtn: document.querySelector("#hero-prev")!,
       heroNextBtn: document.querySelector("#hero-next")!,
+      panelEl: document.querySelector("#home-panel")!,
       ringContainerEl: document.querySelector("#water-ring")!,
       barsContainerEl: document.querySelector("#water-bars")!,
       streakEl: document.querySelector("#water-streak")!,
@@ -663,6 +687,7 @@ async function boot() {
     const nowKey = dayKeyOf(payload.nowMs, localTzOffsetMinutes());
     if (nowKey !== todayKey) {
       todayKey = nowKey;
+      todoList.setTodayKey(todayKey);
       homeView.renderWater(dailyLog, todayKey, settings.water.dailyGoalOz);
     }
   });

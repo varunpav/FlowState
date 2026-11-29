@@ -12,6 +12,8 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const SVG_NS = "http://www.w3.org/2000/svg";
 /** What a box reads whenever its timer isn't armed. */
 const INACTIVE_COUNTDOWN = "00:00";
+/** Same order as the carousel boxes. */
+const ACCENTS = ["hydration", "pomodoro", "eye", "stand"] as const;
 
 /** Only meaningful while hydration is actually running — the idle/off hero states use their own fixed labels regardless of pauseReason. */
 function hydrationHeroLabel(pauseReason: PauseReason | null): string {
@@ -40,6 +42,8 @@ export interface HomeViewElements {
   heroDotsEl: HTMLElement;
   heroPrevBtn: HTMLButtonElement;
   heroNextBtn: HTMLButtonElement;
+  /** The right-hand panel; its `.home-pane[data-pane]` children follow the box in view. */
+  panelEl: HTMLElement;
   ringContainerEl: HTMLElement;
   barsContainerEl: HTMLElement;
   streakEl: HTMLElement;
@@ -239,11 +243,21 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       nextBtn: el.heroNextBtn,
     },
     (index) => {
+      showPane(index);
       const text = latestCountdown[index];
       const target = countdownEls[index];
       if (target && text !== undefined) target.textContent = text;
     },
   );
+
+  // The right panel and the page tint follow whichever box is in view:
+  // hydration stats, the Pomodoro to-do list, then the eye break and stand up notes.
+  const panes = Array.from(el.panelEl.querySelectorAll<HTMLElement>(".home-pane"));
+  function showPane(index: number) {
+    for (const pane of panes) pane.hidden = Number(pane.dataset["pane"]) !== index;
+    el.containerEl.dataset["accent"] = ACCENTS[index] ?? ACCENTS[0];
+  }
+  showPane(carousel.activeIndex());
 
   /** `stateKey` changing (start, reset, pause, focus/break) repaints even an off-screen box, so it never sits on a number from a previous state. */
   function paintCountdown(index: number, text: string, running: boolean, stateKey: string) {
