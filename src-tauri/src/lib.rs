@@ -90,6 +90,22 @@ fn set_pause_media_during_takeover(state: State<SchedulerState>, enabled: bool) 
     lock_recover(&state.inner).pause_media_during_takeover = enabled;
 }
 
+// Both media commands are async and hop to a blocking thread: the WinRT calls
+// wait on another app, which must never stall the UI thread.
+#[tauri::command]
+async fn media_now_playing<R: Runtime>(app: AppHandle<R>) -> Result<Option<media::NowPlaying>, String> {
+    tauri::async_runtime::spawn_blocking(move || media::now_playing(&app.state::<media::MediaState>()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn media_control(action: media::MediaAction) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || media::control(action))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Not persisted — see `LEGACY_GLOBAL_PAUSE_KEY`'s docstring. A manual pause
 /// that survives a quit reports as `System` on the next launch, derived
 /// fresh from whatever budgets restored non-null; the only thing that
@@ -153,6 +169,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             set_remaining_ms,
             set_pause_media_during_takeover,
+            media_now_playing,
+            media_control,
             set_reminder_configs,
             get_state,
             set_pause_threshold_seconds,

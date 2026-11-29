@@ -11,7 +11,9 @@ import { timerRowModel } from "./core/timerRow";
 import { dayKeyOf, entryOn, logWater, removeWater } from "./core/waterLog";
 import {
   clearStartupApprovalBlock,
+  getNowPlaying,
   getState,
+  mediaControl,
   onReminderDue,
   onTick,
   setPause,
@@ -28,6 +30,7 @@ import { loadPomodoroState, loadSettings, savePomodoroState, saveSettings } from
 import { initErrorBanner, reportError } from "./ui/errorBanner";
 import { initHistoryView } from "./ui/historyView";
 import { initHomeView } from "./ui/homeView";
+import { initMediaBar } from "./ui/mediaBar";
 import { initSettingsPanel } from "./ui/settingsPanel";
 import { initTakeover } from "./ui/takeover";
 
@@ -150,7 +153,6 @@ async function boot() {
   let todayKey = dayKeyOf(Date.now(), localTzOffsetMinutes());
   let lastArmed: ArmedReminder[] = [];
   let lastSnapshot: ReminderSnapshot[] = [];
-  let lastNowMs = Date.now();
   let pauseReason: PauseReason | null = null;
   let lastTitle = "";
   // Wall-clock time this side last received a `tick` event, live or stale —
@@ -168,7 +170,7 @@ async function boot() {
   document.addEventListener("pointerdown", () => chime.unlock(), { once: true });
 
   function renderTimerRow() {
-    homeView.renderTimers(timerRowModel(settings, pomodoroState, lastSnapshot), lastNowMs);
+    homeView.renderTimers(timerRowModel(settings, pomodoroState, lastSnapshot));
   }
 
   function handleWaterLogged(oz: number, nowMs: number) {
@@ -265,10 +267,16 @@ async function boot() {
       pomodoroHeroEl: document.querySelector("#pomodoro-hero")!,
       pomodoroHeroLabelEl: document.querySelector("#pomodoro-hero-label")!,
       pomodoroHeroCountdownEl: document.querySelector("#pomodoro-hero-countdown")!,
-      heroCarouselEl: document.querySelector("#hero-carousel")!,
+      eyeHeroEl: document.querySelector("#eye-hero")!,
+      eyeHeroLabelEl: document.querySelector("#eye-hero-label")!,
+      eyeHeroCountdownEl: document.querySelector("#eye-hero-countdown")!,
+      standHeroEl: document.querySelector("#stand-hero")!,
+      standHeroLabelEl: document.querySelector("#stand-hero-label")!,
+      standHeroCountdownEl: document.querySelector("#stand-hero-countdown")!,
       heroTrackEl: document.querySelector("#hero-track")!,
       heroDotsEl: document.querySelector("#hero-dots")!,
-      chipsEl: document.querySelector("#reminder-chips")!,
+      heroPrevBtn: document.querySelector("#hero-prev")!,
+      heroNextBtn: document.querySelector("#hero-next")!,
       ringContainerEl: document.querySelector("#water-ring")!,
       barsContainerEl: document.querySelector("#water-bars")!,
       streakEl: document.querySelector("#water-streak")!,
@@ -279,7 +287,6 @@ async function boot() {
       intervalSliderValueEl: document.querySelector("#hydration-interval-value")!,
       startTimerBtn: document.querySelector("#start-timer")!,
       pauseBtn: document.querySelector("#pause-toggle")!,
-      menuEl: document.querySelector("#home-menu")!,
     },
     {
       bottleOz: settings.water.bottleOz,
@@ -526,6 +533,24 @@ async function boot() {
     },
   );
 
+  initMediaBar(
+    {
+      artEl: document.querySelector("#media-art")!,
+      placeholderEl: document.querySelector("#media-art-placeholder")!,
+      titleEl: document.querySelector("#media-title")!,
+      artistEl: document.querySelector("#media-artist")!,
+      prevBtn: document.querySelector("#media-prev")!,
+      toggleBtn: document.querySelector("#media-toggle")!,
+      nextBtn: document.querySelector("#media-next")!,
+    },
+    {
+      getNowPlaying,
+      mediaControl,
+      isActive: () => !homeViewEl.hidden && document.visibilityState !== "hidden",
+      onError: reportError,
+    },
+  );
+
   const historyView = initHistoryView({
     heatmapEl: document.querySelector("#history-heatmap")!,
     yearLabelEl: document.querySelector("#history-year-label")!,
@@ -601,7 +626,6 @@ async function boot() {
 
     lastArmed = armedFrom(payload.reminders);
     lastSnapshot = payload.reminders;
-    lastNowMs = payload.nowMs;
     renderTimerRow();
 
     // Pre-warm the camera a few seconds ahead of an imminent hydration
@@ -660,7 +684,6 @@ async function boot() {
         const state = await getState();
         lastArmed = armedFrom(state.reminders);
         lastSnapshot = state.reminders;
-        lastNowMs = state.nowMs;
         if (state.pause !== pauseReason) {
           pauseReason = state.pause;
           homeView.setPause(pauseReason);

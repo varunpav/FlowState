@@ -1,12 +1,11 @@
 export interface HeroCarouselElements {
-  carouselEl: HTMLElement;
   trackEl: HTMLElement;
   dotsEl: HTMLElement;
+  prevBtn: HTMLButtonElement;
+  nextBtn: HTMLButtonElement;
 }
 
 export interface HeroCarousel {
-  /** Shows/hides a box (only the Pomodoro box, index 1, is ever hidden). Hiding one snaps back to the first box. */
-  setSlideVisible(index: number, visible: boolean): void;
   /** Brings a box to the front. */
   showSlide(index: number): void;
   /** Index of the box currently in front. */
@@ -16,11 +15,11 @@ export interface HeroCarousel {
 const WHEEL_THROTTLE_MS = 400;
 
 /**
- * Behavior only — the look (peek, fade, snap) is all CSS. Which box counts as
- * "in front" is whichever one an IntersectionObserver says mostly fills the
- * track, so native scrolling (touchpad swipe, scrollbar drag, snap) needs no
- * extra code; wheel, clicks, dots and arrow keys all funnel through showSlide.
- * Nothing is persisted: it always opens on the first box.
+ * Behavior only — the look is all CSS. Which box counts as "in front" is
+ * whichever one an IntersectionObserver says mostly fills the track, so native
+ * scrolling (touchpad swipe) needs no extra code; the edge arrows, wheel, dots
+ * and arrow keys all funnel through showSlide. Nothing is persisted: it always
+ * opens on the first box.
  */
 export function initHeroCarousel(el: HeroCarouselElements, onActiveChange?: (index: number) => void): HeroCarousel {
   const boxes = Array.from(el.trackEl.children) as HTMLElement[];
@@ -28,26 +27,25 @@ export function initHeroCarousel(el: HeroCarouselElements, onActiveChange?: (ind
   let active = 0;
   let lastWheelAt = 0;
 
-  const isVisible = (i: number) => !boxes[i]?.hidden;
-  const visibleIndexes = () => boxes.map((_, i) => i).filter(isVisible);
-
   function setActive(index: number) {
     active = index;
     boxes.forEach((box, i) => box.classList.toggle("hero-active", i === index));
     dots.forEach((dot, i) => dot.classList.toggle("hero-dot-active", i === index));
+    el.prevBtn.disabled = index <= 0;
+    el.nextBtn.disabled = index >= boxes.length - 1;
     onActiveChange?.(index);
   }
 
   function showSlide(index: number) {
-    if (!isVisible(index)) return;
+    const box = boxes[index];
+    if (!box) return;
     setActive(index);
-    boxes[index]?.scrollIntoView?.({ inline: "center", block: "nearest" });
+    box.scrollIntoView?.({ inline: "center", block: "nearest" });
   }
 
   function step(delta: number): boolean {
-    const order = visibleIndexes();
-    const next = order[order.indexOf(active) + delta];
-    if (next === undefined) return false;
+    const next = active + delta;
+    if (!boxes[next]) return false;
     showSlide(next);
     return true;
   }
@@ -66,7 +64,10 @@ export function initHeroCarousel(el: HeroCarouselElements, onActiveChange?: (ind
     boxes.forEach((box) => observer.observe(box));
   }
 
-  boxes.forEach((box, i) => box.addEventListener("click", () => i !== active && showSlide(i)));
+  el.prevBtn.disabled = true;
+  el.nextBtn.disabled = boxes.length <= 1;
+  el.prevBtn.addEventListener("click", () => step(-1));
+  el.nextBtn.addEventListener("click", () => step(1));
   dots.forEach((dot, i) => dot.addEventListener("click", () => showSlide(i)));
 
   el.trackEl.addEventListener(
@@ -93,15 +94,6 @@ export function initHeroCarousel(el: HeroCarouselElements, onActiveChange?: (ind
   });
 
   return {
-    setSlideVisible(index, visible) {
-      const box = boxes[index];
-      if (!box || box.hidden === !visible) return;
-      box.hidden = !visible;
-      const multiple = visibleIndexes().length > 1;
-      el.carouselEl.classList.toggle("hero-single", !multiple);
-      el.dotsEl.hidden = !multiple;
-      if (!visible) showSlide(0);
-    },
     showSlide,
     activeIndex: () => active,
   };

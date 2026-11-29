@@ -47,70 +47,114 @@
         <button type="button" data-dismiss class="error-banner-dismiss" aria-label="Dismiss">×</button>
       </div>
 
-      <main class="container" id="home-view">
+      <main class="container home-layout" id="home-view">
         <div class="brand">
           <img src="/src/assets/logo.svg" alt="Flow State" />
           <h1 class="wordmark">Flow State</h1>
         </div>
 
-      <div class="hero-carousel hero-single" id="hero-carousel">
-        <div class="hero-track" id="hero-track" tabindex="0">
-          <div class="hero hero-active" id="hero">
-            <p class="hero-label" id="hero-label">Hydration</p>
-            <p class="hero-countdown" id="hero-countdown">--:--</p>
-          </div>
-          <div class="hero hero-pomodoro" id="pomodoro-hero" hidden>
-            <p class="hero-label" id="pomodoro-hero-label">Pomodoro · Focus</p>
-            <p class="hero-countdown" id="pomodoro-hero-countdown">--:--</p>
-          </div>
-        </div>
-        <div class="hero-dots" id="hero-dots" hidden>
-          <button type="button" class="hero-dot hero-dot-active" aria-label="Show Hydration"></button>
-          <button type="button" class="hero-dot" aria-label="Show Pomodoro"></button>
-        </div>
-      </div>
-      <div class="reminder-chips" id="reminder-chips"></div>
-
-      <!-- Live controls for a running timer — deliberately NOT inside the menu
-           below, so pausing or resetting never costs a menu open. -->
-      <div class="row home-controls">
-        <button id="start-timer" type="button" class="takeover-confirm">Start timer</button>
-        <button id="pause-toggle" type="button" class="pause-btn">Pause</button>
-      </div>
-
-      <details class="settings-section home-menu" id="home-menu">
-        <summary>Timer &amp; stats</summary>
-        <div class="home-menu-body">
-          <div class="interval-card">
-            <div class="row">
-              <input
-                id="hydration-interval-slider"
-                type="range"
-                min="5"
-                max="240"
-                step="5"
-                value="120"
-                aria-label="Hydration interval in minutes"
-              />
-              <span id="hydration-interval-value" class="interval-slider-value">120 min</span>
+        <div class="home-column home-left">
+          <!-- Controls whatever Windows says is playing. -->
+          <div class="media-card">
+            <img class="media-art" id="media-art" alt="" hidden />
+            <span class="media-art media-art-placeholder" id="media-art-placeholder">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </span>
+            <div class="media-text">
+              <p class="media-title" id="media-title">Nothing playing</p>
+              <p class="media-artist" id="media-artist"></p>
+            </div>
+            <div class="media-buttons">
+              <button type="button" class="media-btn" id="media-prev" aria-label="Previous track" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
+              </button>
+              <button type="button" class="media-btn media-btn-main" id="media-toggle" aria-label="Play" disabled>
+                <svg class="media-icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <svg class="media-icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+              </button>
+              <button type="button" class="media-btn" id="media-next" aria-label="Next track" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
+              </button>
             </div>
           </div>
+        </div>
 
-          <div class="water-card">
-            <div class="water-card-row">
-              <div class="ring-container" id="water-ring"></div>
-              <div class="water-stats">
-                <div class="bars-container" id="water-bars"></div>
-                <p class="water-streak" id="water-streak">Streak 0 days</p>
+        <div class="home-column home-center">
+          <div class="hero-carousel">
+            <div class="hero-stage">
+              <div class="hero-track" id="hero-track" tabindex="0">
+                <div class="hero hero-active" id="hero">
+                  <p class="hero-label" id="hero-label">Hydration</p>
+                  <p class="hero-countdown" id="hero-countdown">00:00</p>
+                </div>
+                <div class="hero hero-pomodoro" id="pomodoro-hero">
+                  <p class="hero-label" id="pomodoro-hero-label">Pomodoro · Focus</p>
+                  <p class="hero-countdown" id="pomodoro-hero-countdown">00:00</p>
+                </div>
+                <div class="hero hero-eye" id="eye-hero">
+                  <p class="hero-label" id="eye-hero-label">Eye break</p>
+                  <p class="hero-countdown" id="eye-hero-countdown">00:00</p>
+                </div>
+                <div class="hero hero-stand" id="stand-hero">
+                  <p class="hero-label" id="stand-hero-label">Stand up</p>
+                  <p class="hero-countdown" id="stand-hero-countdown">00:00</p>
+                </div>
               </div>
+              <button type="button" class="hero-arrow hero-arrow-prev" id="hero-prev" aria-label="Previous timer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button type="button" class="hero-arrow hero-arrow-next" id="hero-next" aria-label="Next timer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
             </div>
-            <div id="home-water-entry"></div>
-            <p class="water-range-stat" id="water-month-stats"></p>
-            <p class="water-range-stat" id="water-year-stats"></p>
+            <div class="hero-dots" id="hero-dots">
+              <button type="button" class="hero-dot hero-dot-active" aria-label="Show Hydration"></button>
+              <button type="button" class="hero-dot" aria-label="Show Pomodoro"></button>
+              <button type="button" class="hero-dot" aria-label="Show Eye break"></button>
+              <button type="button" class="hero-dot" aria-label="Show Stand up"></button>
+            </div>
+          </div>
+
+          <!-- Live controls for a running timer — they sit directly under it. -->
+          <div class="row home-controls">
+            <button id="start-timer" type="button" class="takeover-confirm">Start timer</button>
+            <button id="pause-toggle" type="button" class="pause-btn">Pause</button>
           </div>
         </div>
-      </details>
-    </main>
+
+        <div class="home-column home-right">
+          <div class="home-panel">
+            <h2 class="home-panel-title">Timer &amp; stats</h2>
+              <div class="interval-card">
+                <div class="row">
+                  <input
+                    id="hydration-interval-slider"
+                    type="range"
+                    min="5"
+                    max="240"
+                    step="5"
+                    value="120"
+                    aria-label="Hydration interval in minutes"
+                  />
+                  <span id="hydration-interval-value" class="interval-slider-value">120 min</span>
+                </div>
+              </div>
+
+              <div class="water-card">
+                <div class="water-card-row">
+                  <div class="ring-container" id="water-ring"></div>
+                  <div class="water-stats">
+                    <div class="bars-container" id="water-bars"></div>
+                    <p class="water-streak" id="water-streak">Streak 0 days</p>
+                  </div>
+                </div>
+                <div id="home-water-entry"></div>
+                <p class="water-range-stat" id="water-month-stats"></p>
+                <p class="water-range-stat" id="water-year-stats"></p>
+              </div>
+          </div>
+        </div>
+      </main>
 
     <section class="history-view" id="history-view" hidden>
       <h2 class="settings-title">Historical Stats</h2>

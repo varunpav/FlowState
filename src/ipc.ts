@@ -64,6 +64,29 @@ export function setPauseMediaDuringTakeover(enabled: boolean): Promise<void> {
   return invoke("set_pause_media_during_takeover", { enabled });
 }
 
+/** Mirrors Rust's `media::NowPlaying`. */
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  playing: boolean;
+  canPrevious: boolean;
+  canNext: boolean;
+  canPlayPause: boolean;
+  /** A `data:` URL, or null when the player offers no art. */
+  art: string | null;
+}
+
+export type MediaAction = "togglePlayPause" | "next" | "previous";
+
+/** `null` when no app is offering a media session. */
+export function getNowPlaying(): Promise<NowPlaying | null> {
+  return invoke("media_now_playing");
+}
+
+export function mediaControl(action: MediaAction): Promise<void> {
+  return invoke("media_control", { action });
+}
+
 export function setPause(reason: PauseReason | null): Promise<void> {
   return invoke("set_pause", { reason });
 }

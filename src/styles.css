@@ -156,9 +156,7 @@ body {
 
 .container {
   margin: 0;
-  /* Fill the window and centre the content both ways, so opening the Timer &
-     stats menu grows the page around the middle instead of smushing
-     everything against the top. */
+  /* Fill the window and centre the content both ways. */
   min-height: 100vh;
   padding: 3vh 0;
   box-sizing: border-box;
@@ -268,25 +266,27 @@ h1 {
   opacity: 0.55;
 }
 
-/* Hydration + Pomodoro boxes side by side, one in front: the other peeks in
-   at the edge (about 30% of its width) faded and shrunk. */
+/* One box per reminder, shown one at a time: arrows on the box's edges (plus
+   dots, wheel and arrow keys) move between them. */
 .hero-carousel {
   width: 100%;
-  max-width: 40em;
+  max-width: 34em;
   margin: 0.4em 0 0 0;
+}
+
+.hero-stage {
+  position: relative;
 }
 
 .hero-track {
   display: flex;
-  gap: 0.6em;
+  /* Wide enough that a neighbour's edge never shows at rest. */
+  gap: 1em;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
   scrollbar-width: none;
   outline: none;
-  /* Side padding lets the first/last box sit dead centre on its own, with
-     the neighbour peeking in at the edge. */
-  padding-inline: 22%;
 }
 
 .hero-track::-webkit-scrollbar {
@@ -296,26 +296,67 @@ h1 {
 .hero-track > .hero {
   flex: 0 0 100%;
   scroll-snap-align: center;
+  scroll-snap-stop: always;
   max-width: none;
   margin: 0;
-  transition:
-    opacity 0.3s,
-    transform 0.3s;
+  padding: 2.6em 2.8em 2.4em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 15em;
 }
 
-.hero-track > .hero:not(.hero-active) {
-  opacity: 0.3;
-  transform: scale(0.94);
-  cursor: pointer;
+.hero-track .hero-label {
+  font-size: 1.25em;
 }
 
-/* Pomodoro off: just today's single centered box. */
-.hero-carousel.hero-single {
-  max-width: 26em;
+.hero-track .hero-countdown {
+  font-size: min(4.6em, 16cqi);
+  line-height: 1.15;
 }
 
-.hero-carousel.hero-single .hero-track {
-  padding-inline: 0;
+/* Sits on top of every box colour, so it brings its own light backing. */
+.hero-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 252, 244, 0.7);
+  color: var(--ink);
+}
+
+.hero-arrow svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.hero-arrow:hover {
+  background: rgba(255, 252, 244, 0.95);
+}
+
+.hero-arrow:active {
+  background: var(--tan-surface);
+  color: var(--ink);
+}
+
+.hero-arrow:disabled {
+  opacity: 0.25;
+  background: rgba(255, 252, 244, 0.7);
+}
+
+.hero-arrow-prev {
+  left: 0.35em;
+}
+
+.hero-arrow-next {
+  right: 0.35em;
 }
 
 /* Pomodoro box: a red gradient so the focus timer is unmistakable at a glance. */
@@ -324,18 +365,35 @@ h1 {
   border-color: #9c2c22;
 }
 
-/* A break reads yellow instead of red. */
-.hero-pomodoro.hero-pomodoro-break {
+/* Yellow: a Pomodoro break, and eye break. */
+.hero-pomodoro.hero-pomodoro-break,
+.hero-eye {
   background: linear-gradient(160deg, #f7d56a 0%, #d99a14 100%);
   border-color: #b9800f;
 }
 
-.hero-pomodoro.hero-pomodoro-break .hero-label {
+.hero-pomodoro.hero-pomodoro-break .hero-label,
+.hero-eye .hero-label {
   color: rgba(70, 45, 0, 0.8);
 }
 
-.hero-pomodoro.hero-pomodoro-break .hero-countdown {
+.hero-pomodoro.hero-pomodoro-break .hero-countdown,
+.hero-eye .hero-countdown {
   color: #3d2800;
+}
+
+/* Green: stand up. */
+.hero-stand {
+  background: linear-gradient(160deg, #4fae75 0%, #23704a 100%);
+  border-color: #1c5c3c;
+}
+
+.hero-stand .hero-label {
+  color: rgba(240, 255, 246, 0.9);
+}
+
+.hero-stand .hero-countdown {
+  color: #f2fff7;
 }
 
 .hero-pomodoro .hero-label {
@@ -351,10 +409,6 @@ h1 {
   justify-content: center;
   gap: 0.4em;
   margin-top: 0.35em;
-}
-
-.hero-dots[hidden] {
-  display: none;
 }
 
 .hero-dot {
@@ -382,45 +436,9 @@ h1 {
   .hero-track {
     scroll-behavior: auto;
   }
-  .hero-track > .hero,
   .hero-dot {
     transition: none;
   }
-}
-
-/* An empty chip row (no eye break / stand up running) shouldn't leave a blank
-   band between the timer box and the Pause/Reset buttons. */
-.reminder-chips:empty {
-  display: none;
-}
-
-.reminder-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.9em;
-  margin: 0 0 0.3em 0;
-  min-height: 1.2em;
-}
-
-.reminder-chip {
-  font-size: 0.8em;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  padding: 0.25em 0.7em;
-  border-radius: 999px;
-  background: var(--tan-surface);
-  border: 1px solid var(--tan-border);
-}
-
-/* An idle preview (configured length, not yet armed) reads as static rather than a stalled countdown. */
-.reminder-chip-idle {
-  color: var(--ink-soft);
-  font-weight: 500;
-  opacity: 0.7;
-  background: transparent;
-  border-style: dashed;
 }
 
 .water-card {
@@ -650,9 +668,159 @@ h1 {
   gap: 0.4em;
 }
 
+/* Home is three equal columns: now playing, the timer, then timer & stats.
+   The wordmark spans the top. */
+.home-layout {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 1.1em;
+  row-gap: 0.8em;
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  padding: 3vh 1.1em;
+}
+
+.home-layout .brand {
+  grid-column: 1 / -1;
+}
+
+.home-column {
+  /* Lets the countdown and the stats card size themselves to their column. */
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+}
+
+/* Too narrow for thirds: stack, timer first. */
+@media (max-width: 720px) {
+  .home-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-center {
+    order: 1;
+  }
+  .home-left {
+    order: 2;
+  }
+  .home-right {
+    order: 3;
+  }
+}
+
+/* Now playing: a vertical player filling the left third. */
+.media-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7em;
+  width: 100%;
+  max-width: 20em;
+  padding: 1em;
+  background: var(--tan-surface);
+  border: 1px solid var(--tan-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.media-art {
+  width: 100%;
+  max-width: 13em;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.media-art-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tan-surface-sunken);
+  color: var(--ink-soft);
+}
+
+.media-art[hidden],
+.media-art-placeholder[hidden] {
+  display: none;
+}
+
+.media-art-placeholder svg {
+  width: 3em;
+  height: 3em;
+}
+
+.media-text {
+  width: 100%;
+  min-width: 0;
+}
+
+.media-title,
+.media-artist {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+
+.media-title {
+  font-weight: 600;
+}
+
+.media-artist {
+  font-size: 0.85em;
+  color: var(--ink-soft);
+  /* Keeps the card the same height when a track has no artist. */
+  min-height: 1.35em;
+}
+
+.media-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-shrink: 0;
+}
+
+.media-btn {
+  width: 2.6em;
+  height: 2.6em;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  border-radius: 999px;
+  background: transparent;
+}
+
+.media-btn svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+}
+
+.media-btn-main {
+  border-color: var(--blue);
+}
+
+/* The one button shows whichever icon describes what pressing it will do. */
+.media-icon-pause,
+.media-playing .media-icon-play {
+  display: none;
+}
+
+.media-playing .media-icon-pause {
+  display: block;
+}
+
 /* Start/Reset + Pause live on the home page itself rather than inside the
-   Timer & Stats menu — they're live controls for a running timer, so needing
-   to open a menu to reach them would defeat the collapse. */
+   stats panel — they're live controls for a running timer, so they sit
+   directly under it. */
 .home-controls {
   width: 100%;
   max-width: 26em;
@@ -662,49 +830,58 @@ h1 {
   flex: 1;
 }
 
-/* The home page's one collapsible menu: everything that's setup-time (the
-   interval slider) or at-a-glance (the water card), so a running timer's
-   home page is just the countdown. Borrows .settings-section's summary and
-   rotating chevron, but drops its card chrome while closed — collapsed, this
-   should read as a single quiet line of text, not another panel competing
-   with the countdown. The card comes back on [open], where it's actually
-   framing content. */
-.home-menu {
-  width: 100%;
-  max-width: 26em;
-  background: none;
-  border-color: transparent;
-  box-shadow: none;
-  padding: 0 1em;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.home-menu[open] {
-  background: var(--tan-surface);
-  border-color: var(--tan-border);
-  box-shadow: var(--shadow);
-}
-
-.home-menu summary {
-  justify-content: center;
-  color: var(--ink-soft);
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
-/* Sits right beside the label rather than pinned to the far edge — the
-   summary is centered here, not a full-width settings row. */
-.home-menu summary::after {
-  margin-left: 0.3em;
-}
-
-.home-menu-body {
+/* Everything that's setup-time (the interval slider) or at-a-glance (the water
+   card), always open in the right third. */
+.home-panel {
   display: flex;
   flex-direction: column;
   gap: 0.9em;
-  padding: 0 0.2em 0.9em;
+  width: 100%;
+  max-width: 26em;
+  padding: 0.9em 1em;
+  background: var(--tan-surface);
+  border: 1px solid var(--tan-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.home-panel-title {
+  margin: 0;
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.home-panel input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-panel .interval-slider-value {
+  white-space: nowrap;
+}
+
+.home-panel .water-entry-row button,
+.home-panel .water-entry-row input {
+  min-width: 0;
+  padding-inline: 0.5em;
+}
+
+/* A narrow column puts the ring above the week's bars instead of beside them. */
+@container (max-width: 22em) {
+  .home-panel .water-card-row {
+    flex-direction: column;
+    gap: 0.5em;
+  }
+  .home-panel .water-stats {
+    flex: none;
+    width: 100%;
+    align-items: stretch;
+  }
+  .home-panel .ring-container {
+    width: 7.5em;
+    height: 7.5em;
+  }
 }
 
 /* Running: strip the page down to the countdown. The wordmark, the buttons'
@@ -719,8 +896,8 @@ h1 {
   display: none;
 }
 
-.home-running .hero-countdown {
-  font-size: 3.4em;
+.home-running .hero-track .hero-countdown {
+  font-size: min(5.6em, 17cqi);
 }
 
 .home-running .home-controls button {

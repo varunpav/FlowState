@@ -3,10 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { initHeroCarousel } from "./heroCarousel";
 
 function setup() {
-  const carouselEl = document.createElement("div");
   const trackEl = document.createElement("div");
   const first = document.createElement("div");
-  const second = Object.assign(document.createElement("div"), { hidden: true });
+  const second = document.createElement("div");
   first.scrollIntoView = vi.fn();
   second.scrollIntoView = vi.fn();
   trackEl.append(first, second);
@@ -17,48 +16,45 @@ function setup() {
     dotsEl.append(d);
     return d;
   });
-  carouselEl.append(trackEl, dotsEl);
-  const carousel = initHeroCarousel({ carouselEl, trackEl, dotsEl });
-  return { carouselEl, trackEl, dotsEl, first, second, dots, carousel };
+  const prevBtn = document.createElement("button");
+  const nextBtn = document.createElement("button");
+  const carousel = initHeroCarousel({ trackEl, dotsEl, prevBtn, nextBtn });
+  return { prevBtn, nextBtn, trackEl, dotsEl, first, second, dots, carousel };
 }
 
 describe("initHeroCarousel", () => {
-  it("only offers dots and the peek once a second box is shown", () => {
-    const { carouselEl, dotsEl, carousel } = setup();
-    carousel.setSlideVisible(1, true);
-    expect(dotsEl.hidden).toBe(false);
-    expect(carouselEl.classList.contains("hero-single")).toBe(false);
-
-    carousel.setSlideVisible(1, false);
-    expect(dotsEl.hidden).toBe(true);
-    expect(carouselEl.classList.contains("hero-single")).toBe(true);
-  });
-
-  it("clicking a dot or the faded box brings that box to the front", () => {
-    const { first, second, dots, carousel } = setup();
-    carousel.setSlideVisible(1, true);
-
+  it("clicking a dot brings that box into view", () => {
+    const { second, dots } = setup();
     dots[1]!.click();
     expect(second.scrollIntoView).toHaveBeenCalledTimes(1);
     expect(second.classList.contains("hero-active")).toBe(true);
     expect(dots[1]!.classList.contains("hero-dot-active")).toBe(true);
-
-    first.click();
-    expect(first.scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(first.classList.contains("hero-active")).toBe(true);
   });
 
-  it("hiding the second box snaps back to the first", () => {
-    const { first, carousel } = setup();
-    carousel.setSlideVisible(1, true);
-    carousel.showSlide(1);
-    carousel.setSlideVisible(1, false);
-    expect(first.classList.contains("hero-active")).toBe(true);
+  it("steps with the edge arrows, disabling the one that has nowhere to go", () => {
+    const { prevBtn, nextBtn, carousel } = setup();
+    expect(prevBtn.disabled).toBe(true);
+    expect(nextBtn.disabled).toBe(false);
+
+    nextBtn.click();
+    expect(carousel.activeIndex()).toBe(1);
+    expect(prevBtn.disabled).toBe(false);
+    expect(nextBtn.disabled).toBe(true);
+
+    prevBtn.click();
+    expect(carousel.activeIndex()).toBe(0);
+  });
+
+  it("ignores a box that doesn't exist and stops at the ends", () => {
+    const { first, trackEl, carousel } = setup();
+    carousel.showSlide(5);
+    trackEl.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    expect(carousel.activeIndex()).toBe(0);
+    expect(first.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("steps one box per vertical wheel notch, throttled, and with the arrow keys", () => {
-    const { trackEl, second, carousel } = setup();
-    carousel.setSlideVisible(1, true);
+    const { trackEl, second } = setup();
 
     trackEl.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, cancelable: true }));
     expect(second.scrollIntoView).toHaveBeenCalledTimes(1);

@@ -1,18 +1,18 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { formatClockTime } from "../core/format";
 import type { TimerRowModel } from "../core/timerRow";
 import { initHomeView, type HomeViewElements, type HomeViewOptions } from "./homeView";
 
 function buildElements(): HomeViewElements {
-  // A real track holding both boxes and two dots, so the carousel has
-  // something to show/hide — mirrors index.html's structure.
+  // A real track holding the four boxes and their dots — mirrors index.html.
   const heroEl = document.createElement("div");
-  const pomodoroHeroEl = Object.assign(document.createElement("div"), { hidden: true });
+  const pomodoroHeroEl = document.createElement("div");
+  const eyeHeroEl = document.createElement("div");
+  const standHeroEl = document.createElement("div");
   const heroTrackEl = document.createElement("div");
-  heroTrackEl.append(heroEl, pomodoroHeroEl);
+  heroTrackEl.append(heroEl, pomodoroHeroEl, eyeHeroEl, standHeroEl);
   const heroDotsEl = document.createElement("div");
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 4; i++) {
     const dot = document.createElement("button");
     dot.className = "hero-dot";
     heroDotsEl.append(dot);
@@ -25,10 +25,16 @@ function buildElements(): HomeViewElements {
     pomodoroHeroEl,
     pomodoroHeroLabelEl: document.createElement("p"),
     pomodoroHeroCountdownEl: document.createElement("p"),
-    heroCarouselEl: document.createElement("div"),
+    eyeHeroEl,
+    eyeHeroLabelEl: document.createElement("p"),
+    eyeHeroCountdownEl: document.createElement("p"),
+    standHeroEl,
+    standHeroLabelEl: document.createElement("p"),
+    standHeroCountdownEl: document.createElement("p"),
     heroTrackEl,
     heroDotsEl,
-    chipsEl: document.createElement("div"),
+    heroPrevBtn: document.createElement("button"),
+    heroNextBtn: document.createElement("button"),
     ringContainerEl: document.createElement("div"),
     barsContainerEl: document.createElement("div"),
     streakEl: document.createElement("p"),
@@ -39,7 +45,6 @@ function buildElements(): HomeViewElements {
     intervalSliderValueEl: document.createElement("span"),
     startTimerBtn: document.createElement("button"),
     pauseBtn: document.createElement("button"),
-    menuEl: document.createElement("details"),
   };
 }
 
@@ -56,8 +61,6 @@ function fixture() {
   return { el, options, view };
 }
 
-const NOW_MS = Date.UTC(2026, 0, 15, 19, 42);
-
 function model(overrides: Partial<TimerRowModel> = {}): TimerRowModel {
   return { hero: { state: "idle", remainingMs: null }, secondary: [], ...overrides };
 }
@@ -67,31 +70,25 @@ beforeEach(() => {
 });
 
 describe("renderTimers — hero states", () => {
-  it("shows a clock and 'Not started' when hydration is enabled but idle", () => {
+  it("shows 00:00 and 'Not started' when hydration is enabled but idle", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "idle", remainingMs: null } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "idle", remainingMs: null } }));
     expect(el.heroLabelEl.textContent).toBe("Not started");
-    // homeView.ts calls formatClockTime(nowMs) with no explicit timeZone,
-    // so it renders in the host's local zone — compute the same way here
-    // rather than hardcoding a zone-specific string.
-    expect(el.heroCountdownEl.textContent).toBe(formatClockTime(NOW_MS));
+    expect(el.heroCountdownEl.textContent).toBe("00:00");
     expect(el.heroEl.classList.contains("hero-off")).toBe(false);
   });
 
-  it("shows a clock and 'Hydration off' when hydration is disabled, and applies hero-off", () => {
+  it("shows 00:00 and 'Hydration off' when hydration is disabled, and applies hero-off", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "off", remainingMs: null } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "off", remainingMs: null } }));
     expect(el.heroLabelEl.textContent).toBe("Hydration off");
-    // homeView.ts calls formatClockTime(nowMs) with no explicit timeZone,
-    // so it renders in the host's local zone — compute the same way here
-    // rather than hardcoding a zone-specific string.
-    expect(el.heroCountdownEl.textContent).toBe(formatClockTime(NOW_MS));
+    expect(el.heroCountdownEl.textContent).toBe("00:00");
     expect(el.heroEl.classList.contains("hero-off")).toBe(true);
   });
 
   it("shows the countdown and 'Hydration' when running", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
     expect(el.heroLabelEl.textContent).toBe("Hydration");
     expect(el.heroCountdownEl.textContent).toBe("1:30");
   });
@@ -99,7 +96,7 @@ describe("renderTimers — hero states", () => {
   it("keeps the countdown visible but swaps the label to 'Paused' while manually paused", () => {
     const { el, view } = fixture();
     view.setPause("manual");
-    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
     expect(el.heroLabelEl.textContent).toBe("Paused");
     expect(el.heroCountdownEl.textContent).toBe("1:30");
   });
@@ -107,7 +104,7 @@ describe("renderTimers — hero states", () => {
   it("reads 'System restart - Paused' for a system pause (sleep or restart)", () => {
     const { el, view } = fixture();
     view.setPause("system");
-    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
     expect(el.heroLabelEl.textContent).toBe("System restart - Paused");
     expect(el.heroCountdownEl.textContent).toBe("1:30");
   });
@@ -124,31 +121,41 @@ describe("renderTimers — hero states", () => {
   });
 });
 
-describe("renderTimers — secondary row", () => {
-  it("renders an idle preview dimmed and a running entry normal", () => {
+describe("renderTimers — eye break and stand up boxes", () => {
+  it("shows 00:00 and dims an idle box, and counts down a running one", () => {
     const { el, view } = fixture();
     view.renderTimers(
       model({
         secondary: [
-          { kind: "standUp", label: "Stand up", displayMs: 60 * 60_000, running: false },
           { kind: "eyeBreak", label: "Eye break", displayMs: 42_000, running: true },
+          { kind: "standUp", label: "Stand up", displayMs: 60 * 60_000, running: false },
         ],
       }),
-      NOW_MS,
     );
-    const chips = el.chipsEl.querySelectorAll("span");
-    expect(chips).toHaveLength(2);
-    expect(chips[0]?.textContent).toBe("Stand up 1:00:00");
-    expect(chips[0]?.className).toContain("reminder-chip-idle");
-    expect(chips[1]?.textContent).toBe("Eye break 0:42");
-    expect(chips[1]?.className).not.toContain("reminder-chip-idle");
+    expect(el.eyeHeroLabelEl.textContent).toBe("Eye break");
+    expect(el.eyeHeroCountdownEl.textContent).toBe("0:42");
+    expect(el.eyeHeroEl.classList.contains("hero-off")).toBe(false);
+    expect(el.standHeroLabelEl.textContent).toBe("Stand up");
+    expect(el.standHeroCountdownEl.textContent).toBe("00:00");
+    expect(el.standHeroEl.classList.contains("hero-off")).toBe(true);
+  });
+
+  it("keeps a disabled reminder's box, reading off at 00:00", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model());
+    expect(el.eyeHeroEl.hidden).toBe(false);
+    expect(el.eyeHeroLabelEl.textContent).toBe("Eye break off");
+    expect(el.eyeHeroCountdownEl.textContent).toBe("00:00");
+    expect(el.standHeroLabelEl.textContent).toBe("Stand up off");
+    expect(el.pomodoroHeroLabelEl.textContent).toBe("Pomodoro off");
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("00:00");
   });
 });
 
 describe("renderTimers — Start/Reset button", () => {
   it("reads 'Start timer' and is disabled when nothing is enabled", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "off", remainingMs: null }, secondary: [] }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "off", remainingMs: null }, secondary: [] }));
     expect(el.startTimerBtn.textContent).toBe("Start timer");
     expect(el.startTimerBtn.disabled).toBe(true);
   });
@@ -160,7 +167,6 @@ describe("renderTimers — Start/Reset button", () => {
         hero: { state: "off", remainingMs: null },
         secondary: [{ kind: "eyeBreak", label: "Eye break", displayMs: 1_200_000, running: false }],
       }),
-      NOW_MS,
     );
     expect(el.startTimerBtn.textContent).toBe("Start timer");
     expect(el.startTimerBtn.disabled).toBe(false);
@@ -168,7 +174,7 @@ describe("renderTimers — Start/Reset button", () => {
 
   it("reads 'Reset timer' when hydration itself is running", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "running", remainingMs: 1_000 } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 1_000 } }));
     expect(el.startTimerBtn.textContent).toBe("Reset timer");
     expect(el.startTimerBtn.disabled).toBe(false);
   });
@@ -180,7 +186,6 @@ describe("renderTimers — Start/Reset button", () => {
         hero: { state: "off", remainingMs: null },
         secondary: [{ kind: "pomodoro", label: "Pomodoro · Focus", displayMs: 1_000, running: true }],
       }),
-      NOW_MS,
     );
     expect(el.startTimerBtn.textContent).toBe("Reset timer");
   });
@@ -189,13 +194,13 @@ describe("renderTimers — Start/Reset button", () => {
 describe("renderTimers — Pause button visibility", () => {
   it("hides Pause when nothing is armed", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "idle", remainingMs: null }, secondary: [] }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "idle", remainingMs: null }, secondary: [] }));
     expect(el.pauseBtn.hidden).toBe(true);
   });
 
   it("shows Pause once hydration is armed", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }), NOW_MS);
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
     expect(el.pauseBtn.hidden).toBe(false);
   });
 
@@ -206,122 +211,53 @@ describe("renderTimers — Pause button visibility", () => {
         hero: { state: "off", remainingMs: null },
         secondary: [{ kind: "eyeBreak", label: "Eye break", displayMs: 1_000, running: true }],
       }),
-      NOW_MS,
     );
     expect(el.pauseBtn.hidden).toBe(false);
   });
 });
 
-describe("renderTimers — Timer & Stats menu", () => {
+describe("renderTimers — running layout", () => {
   const running = model({ hero: { state: "running", remainingMs: 90_000 } });
   const idle = model({ hero: { state: "idle", remainingMs: null } });
-
-  it("opens on the first render when nothing is running", () => {
-    const { el, view } = fixture();
-    view.renderTimers(idle, NOW_MS);
-    expect(el.menuEl.open).toBe(true);
-  });
-
-  it("comes up already collapsed when the very first render is a running timer (e.g. a restored budget after restart)", () => {
-    const { el, view } = fixture();
-    view.renderTimers(running, NOW_MS);
-    expect(el.menuEl.open).toBe(false);
-  });
-
-  it("collapses when a timer starts and reopens once it stops", () => {
-    const { el, view } = fixture();
-
-    view.renderTimers(idle, NOW_MS);
-    expect(el.menuEl.open).toBe(true);
-
-    view.renderTimers(running, NOW_MS); // Start
-    expect(el.menuEl.open).toBe(false);
-
-    view.renderTimers(idle, NOW_MS); // Reset
-    expect(el.menuEl.open).toBe(true);
-  });
-
-  it("leaves a manually-opened menu alone while the timer keeps running", () => {
-    // renderTimers runs ~1/sec off the tick — re-asserting `open` on every
-    // render would slam the menu shut a second after the user opened it.
-    const { el, view } = fixture();
-    view.renderTimers(running, NOW_MS);
-    expect(el.menuEl.open).toBe(false);
-
-    el.menuEl.open = true; // user clicks the summary mid-run
-    for (let i = 0; i < 5; i++) view.renderTimers(running, NOW_MS);
-
-    expect(el.menuEl.open).toBe(true);
-  });
 
   it("marks the view as running so the CSS can strip it back to the countdown, and unmarks it when it stops", () => {
     const { el, view } = fixture();
 
-    view.renderTimers(idle, NOW_MS);
+    view.renderTimers(idle);
     expect(el.containerEl.classList.contains("home-running")).toBe(false);
 
-    view.renderTimers(running, NOW_MS);
+    view.renderTimers(running);
     expect(el.containerEl.classList.contains("home-running")).toBe(true);
 
-    view.renderTimers(idle, NOW_MS);
+    view.renderTimers(idle);
     expect(el.containerEl.classList.contains("home-running")).toBe(false);
   });
 
-  it("does not reopen on an idle->off transition, since neither is running", () => {
-    const { el, view } = fixture();
-    view.renderTimers(idle, NOW_MS);
-    el.menuEl.open = false; // user collapsed it themselves while idle
-
-    view.renderTimers(model({ hero: { state: "off", remainingMs: null } }), NOW_MS);
-
-    expect(el.menuEl.open).toBe(false);
-  });
 });
 
 describe("initHomeView — Pomodoro hero box", () => {
   const pomodoroEntry = { kind: "pomodoro", label: "Pomodoro · Focus", displayMs: 24 * 60_000 + 13_000, running: true } as const;
-  const eyeEntry = { kind: "eyeBreak", label: "Eye break", displayMs: 20 * 60_000, running: true } as const;
 
   it("shows a big Pomodoro box with its label and countdown when Pomodoro is enabled", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ secondary: [pomodoroEntry] }), NOW_MS);
+    view.renderTimers(model({ secondary: [pomodoroEntry] }));
 
     expect(el.pomodoroHeroEl.hidden).toBe(false);
     expect(el.pomodoroHeroLabelEl.textContent).toBe("Pomodoro · Focus");
     expect(el.pomodoroHeroCountdownEl.textContent).toBe("24:13");
-    expect(el.heroDotsEl.hidden).toBe(false);
-    expect(el.heroCarouselEl.classList.contains("hero-single")).toBe(false);
-  });
-
-  it("keeps Pomodoro out of the chip row but leaves other kinds there", () => {
-    const { el, view } = fixture();
-    view.renderTimers(model({ secondary: [pomodoroEntry, eyeEntry] }), NOW_MS);
-
-    expect(el.chipsEl.textContent).toContain("Eye break");
-    expect(el.chipsEl.textContent).not.toContain("Pomodoro");
-  });
-
-  it("hides the box and returns to a single hero when Pomodoro isn't enabled", () => {
-    const { el, view } = fixture();
-    view.renderTimers(model({ secondary: [pomodoroEntry] }), NOW_MS);
-    view.renderTimers(model({ secondary: [] }), NOW_MS);
-
-    expect(el.pomodoroHeroEl.hidden).toBe(true);
-    expect(el.heroDotsEl.hidden).toBe(true);
-    expect(el.heroCarouselEl.classList.contains("hero-single")).toBe(true);
   });
 
   it("tints the box yellow during a break and not during focus", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, phase: "break" }] }), NOW_MS);
+    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, phase: "break" }] }));
     expect(el.pomodoroHeroEl.classList.contains("hero-pomodoro-break")).toBe(true);
-    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, phase: "focus" }] }), NOW_MS);
+    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, phase: "focus" }] }));
     expect(el.pomodoroHeroEl.classList.contains("hero-pomodoro-break")).toBe(false);
   });
 
   it("dims an idle (not started) Pomodoro box", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, running: false }] }), NOW_MS);
+    view.renderTimers(model({ secondary: [{ ...pomodoroEntry, running: false }] }));
     expect(el.pomodoroHeroEl.classList.contains("hero-off")).toBe(true);
   });
 });
@@ -335,20 +271,20 @@ describe("initHomeView — off-screen countdown", () => {
 
   it("holds the faded box's number, then shows the true count when it comes forward", () => {
     const { el, view } = fixture();
-    view.renderTimers(pomodoro(60_000), NOW_MS);
-    view.renderTimers(pomodoro(55_000), NOW_MS);
+    view.renderTimers(pomodoro(60_000));
+    view.renderTimers(pomodoro(55_000));
     expect(el.pomodoroHeroCountdownEl.textContent).toBe("1:00");
 
     (el.heroDotsEl.children[1] as HTMLButtonElement).click();
     expect(el.pomodoroHeroCountdownEl.textContent).toBe("0:55");
-    view.renderTimers(pomodoro(54_000), NOW_MS);
+    view.renderTimers(pomodoro(54_000));
     expect(el.pomodoroHeroCountdownEl.textContent).toBe("0:54");
   });
 
   it("still repaints the faded box when its state changes, e.g. a reset", () => {
     const { el, view } = fixture();
-    view.renderTimers(pomodoro(60_000), NOW_MS);
-    view.renderTimers(pomodoro(25 * 60_000, false), NOW_MS);
-    expect(el.pomodoroHeroCountdownEl.textContent).toBe("25:00");
+    view.renderTimers(pomodoro(60_000));
+    view.renderTimers(pomodoro(25 * 60_000, false));
+    expect(el.pomodoroHeroCountdownEl.textContent).toBe("00:00");
   });
 });

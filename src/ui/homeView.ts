@@ -1,6 +1,6 @@
-import { REMINDER_LABELS } from "../core/reminders";
-import { formatClockTime, formatCountdown } from "../core/format";
-import type { HydrationHeroState, TimerRowModel } from "../core/timerRow";
+import { REMINDER_LABELS, type ReminderKind } from "../core/reminders";
+import { formatCountdown } from "../core/format";
+import type { TimerRowModel } from "../core/timerRow";
 import { entryOn, goalStreak, lastNDays, monthToDate, yearToDate, type DailyLog } from "../core/waterLog";
 import type { PauseReason } from "../ipc";
 import { initHeroCarousel } from "./heroCarousel";
@@ -10,6 +10,8 @@ const RING_RADIUS = 54;
 const RING_STROKE = 10;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const SVG_NS = "http://www.w3.org/2000/svg";
+/** What a box reads whenever its timer isn't armed. */
+const INACTIVE_COUNTDOWN = "00:00";
 
 /** Only meaningful while hydration is actually running — the idle/off hero states use their own fixed labels regardless of pauseReason. */
 function hydrationHeroLabel(pauseReason: PauseReason | null): string {
@@ -24,14 +26,20 @@ export interface HomeViewElements {
   heroEl: HTMLElement;
   heroLabelEl: HTMLElement;
   heroCountdownEl: HTMLElement;
-  /** The Pomodoro box beside the hydration hero — see renderTimers. */
+  /** The other reminders' boxes beside the hydration hero — see renderTimers. */
   pomodoroHeroEl: HTMLElement;
   pomodoroHeroLabelEl: HTMLElement;
   pomodoroHeroCountdownEl: HTMLElement;
-  heroCarouselEl: HTMLElement;
+  eyeHeroEl: HTMLElement;
+  eyeHeroLabelEl: HTMLElement;
+  eyeHeroCountdownEl: HTMLElement;
+  standHeroEl: HTMLElement;
+  standHeroLabelEl: HTMLElement;
+  standHeroCountdownEl: HTMLElement;
   heroTrackEl: HTMLElement;
   heroDotsEl: HTMLElement;
-  chipsEl: HTMLElement;
+  heroPrevBtn: HTMLButtonElement;
+  heroNextBtn: HTMLButtonElement;
   ringContainerEl: HTMLElement;
   barsContainerEl: HTMLElement;
   streakEl: HTMLElement;
@@ -42,8 +50,6 @@ export interface HomeViewElements {
   intervalSliderValueEl: HTMLElement;
   startTimerBtn: HTMLButtonElement;
   pauseBtn: HTMLButtonElement;
-  /** The collapsible "Timer & Stats" disclosure holding the interval slider and the water card — see renderTimers for when it opens/closes on its own. */
-  menuEl: HTMLDetailsElement;
 }
 
 export interface HomeViewOptions {
@@ -65,10 +71,9 @@ export interface HomeViewOptions {
 export interface HomeView {
   /**
    * Hero is always Hydration; `model.secondary` is pre-filtered to enabled
-   * kinds, in fixed order. `nowMs` renders the idle/off-hero placeholder
-   * clock — it's ignored once hydration is armed.
+   * kinds, so a kind missing from it reads as switched off.
    */
-  renderTimers(model: TimerRowModel, nowMs: number): void;
+  renderTimers(model: TimerRowModel): void;
   renderWater(log: DailyLog, todayKey: string, goalOz: number): void;
   setBottleOz(oz: number): void;
   setIntervalMinutes(minutes: number): void;
@@ -209,17 +214,29 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   const waterEntry: WaterEntryHandle = mountWaterEntry(el.waterEntryContainerEl, options.bottleOz, (oz) =>
     options.onWaterLogged(oz, Date.now()),
   );
-  // A running countdown only ticks on screen for the box in front; the faded
-  // one holds its last number. Only the display freezes — every render still
+  // A running countdown only ticks on screen for the box in view; the others
+  // hold their last number. Only the display freezes — every render still
   // records the true value, which is painted the moment its box comes forward.
-  const countdownEls = [el.heroCountdownEl, el.pomodoroHeroCountdownEl];
+  // Same order as the boxes in the track and the dots under it.
+  const countdownEls = [
+    el.heroCountdownEl,
+    el.pomodoroHeroCountdownEl,
+    el.eyeHeroCountdownEl,
+    el.standHeroCountdownEl,
+  ];
+  const secondaryBoxes: { kind: Exclude<ReminderKind, "hydration">; boxEl: HTMLElement; labelEl: HTMLElement }[] = [
+    { kind: "pomodoro", boxEl: el.pomodoroHeroEl, labelEl: el.pomodoroHeroLabelEl },
+    { kind: "eyeBreak", boxEl: el.eyeHeroEl, labelEl: el.eyeHeroLabelEl },
+    { kind: "standUp", boxEl: el.standHeroEl, labelEl: el.standHeroLabelEl },
+  ];
   const latestCountdown: string[] = [];
   const paintedStateKey: string[] = [];
   const carousel = initHeroCarousel(
     {
-      carouselEl: el.heroCarouselEl,
       trackEl: el.heroTrackEl,
       dotsEl: el.heroDotsEl,
+      prevBtn: el.heroPrevBtn,
+      nextBtn: el.heroNextBtn,
     },
     (index) => {
       const text = latestCountdown[index];
@@ -236,8 +253,6 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
     countdownEls[index]!.textContent = text;
   }
   let pauseReason: PauseReason | null = null;
-  /** Previous hero state, so the menu below reacts to running/not-running TRANSITIONS rather than being re-asserted on every tick. `null` until the first render. */
-  let lastHeroState: HydrationHeroState | null = null;
 
   el.intervalSliderEl.addEventListener("change", () => {
     const minutes = Number(el.intervalSliderEl.value);
@@ -253,13 +268,12 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   el.pauseBtn.addEventListener("click", () => options.onPauseToggle());
 
   return {
-    renderTimers(model: TimerRowModel, nowMs: number) {
+    renderTimers(model: TimerRowModel) {
       const { hero, secondary } = model;
 
       // "off" (hydration disabled) and "idle" (enabled, not yet armed) both
-      // show a neutral clock placeholder rather than a countdown to nothing
-      // — the hero shouldn't imply a timer is running until the user
-      // explicitly starts one. Paused keeps the countdown on screen while
+      // read 00:00 — the hero shouldn't imply a timer is running until the
+      // user explicitly starts one. Paused keeps the countdown on screen while
       // running (only the label changes) — blanking it reads as a hang.
       el.heroEl.classList.toggle("hero-off", hero.state === "off");
       if (hero.state === "off") {
@@ -272,30 +286,14 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       const heroRunning = hero.state === "running";
       paintCountdown(
         0,
-        heroRunning ? formatCountdown(hero.remainingMs as number) : formatClockTime(nowMs),
+        heroRunning ? formatCountdown(hero.remainingMs as number) : INACTIVE_COUNTDOWN,
         heroRunning,
         `${hero.state}|${pauseReason}`,
       );
 
-      // Collapse the menu once a timer is actually running (a running home
-      // page should be just the countdown) and reopen it when nothing is —
-      // but only on the TRANSITION, never on every render. This runs ~1/sec
-      // off the tick, so re-asserting `open` each time would slam the menu
-      // shut a second after the user manually opened it mid-run. Edge-
-      // triggering also leaves idle<->off alone (both non-running), and the
-      // `null` seed makes the very first render set the right state — so a
-      // restart that restores a running budget comes up already collapsed.
-      // Pausing is deliberately not a transition: hero.state stays
-      // "running" while paused (only the label changes), so the menu stays
-      // exactly as the user left it.
-      const isRunning = hero.state === "running";
-      // Unlike the menu below, this is a plain level — there's no user
-      // interaction to fight, so it can just track the current state.
-      el.containerEl.classList.toggle("home-running", isRunning);
-      if (lastHeroState === null || isRunning !== (lastHeroState === "running")) {
-        el.menuEl.open = !isRunning;
-      }
-      lastHeroState = hero.state;
+      // Drops the setup-time framing (wordmark, button emphasis) while a
+      // timer is running.
+      el.containerEl.classList.toggle("home-running", hero.state === "running");
 
       // Start/Reset reflects whether ANYTHING is armed, not just hydration —
       // otherwise switching hydration off would leave the button reading
@@ -312,35 +310,24 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       // Pause button sitting over an idle hero is dead weight.
       el.pauseBtn.hidden = !anyArmed;
 
-      // Pomodoro gets its own big box beside the hydration hero (so the focus
-      // timer is readable at a glance) and drops out of the chip row; it only
-      // exists while Pomodoro is enabled, which is exactly when timerRowModel
-      // includes it in `secondary`.
-      const pomodoro = secondary.find((entry) => entry.kind === "pomodoro");
-      carousel.setSlideVisible(1, pomodoro !== undefined);
-      if (pomodoro) {
-        el.pomodoroHeroEl.classList.toggle("hero-off", !pomodoro.running);
-        el.pomodoroHeroEl.classList.toggle("hero-pomodoro-break", pomodoro.phase === "break");
-        el.pomodoroHeroLabelEl.textContent =
-          pomodoro.running && pauseReason !== null ? hydrationHeroLabel(pauseReason) : pomodoro.label;
+      // Every other reminder gets its own always-present box too, so any timer
+      // is readable at a glance.
+      secondaryBoxes.forEach(({ kind, boxEl, labelEl }, i) => {
+        const entry = secondary.find((candidate) => candidate.kind === kind);
+        const running = entry?.running ?? false;
+        const phase = entry?.phase;
+        boxEl.classList.toggle("hero-off", !running);
+        if (kind === "pomodoro") boxEl.classList.toggle("hero-pomodoro-break", phase === "break");
+        if (!entry) labelEl.textContent = `${REMINDER_LABELS[kind]} off`;
+        else if (running && pauseReason !== null) labelEl.textContent = hydrationHeroLabel(pauseReason);
+        else labelEl.textContent = entry.label;
         paintCountdown(
-          1,
-          formatCountdown(pomodoro.displayMs),
-          pomodoro.running,
-          `${pomodoro.running}|${pomodoro.phase}|${pauseReason}`,
+          i + 1,
+          entry && running ? formatCountdown(entry.displayMs) : INACTIVE_COUNTDOWN,
+          running,
+          `${running}|${phase}|${pauseReason}`,
         );
-      }
-
-      el.chipsEl.replaceChildren(
-        ...secondary
-          .filter((entry) => entry.kind !== "pomodoro")
-          .map((entry) => {
-          const chipEl = document.createElement("span");
-          chipEl.className = entry.running ? "reminder-chip" : "reminder-chip reminder-chip-idle";
-          chipEl.textContent = `${entry.label} ${formatCountdown(entry.displayMs)}`;
-          return chipEl;
-        }),
-      );
+      });
     },
 
     renderWater(log: DailyLog, todayKey: string, goalOz: number) {
@@ -385,7 +372,7 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       el.pauseBtn.textContent = isPaused ? "Resume" : "Pause";
       el.pauseBtn.classList.toggle("pause-btn-active", isPaused);
       el.heroEl.classList.toggle("hero-paused", isPaused);
-      el.pomodoroHeroEl.classList.toggle("hero-paused", isPaused);
+      for (const { boxEl } of secondaryBoxes) boxEl.classList.toggle("hero-paused", isPaused);
     },
   };
 }
