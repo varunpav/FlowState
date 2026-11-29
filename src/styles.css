@@ -728,8 +728,23 @@ h1 {
   max-width: none;
 }
 
+/* The right half never sets the page height: it takes whatever height the
+   row already has (the window, or the timer side if that's taller), and its
+   contents scroll inside it. So a long to-do list scrolls rather than
+   stretching the page. */
+.home-stats {
+  contain: size;
+}
+
 .home-stats .home-panel {
   flex: 1;
+  min-height: 0;
+}
+
+/* Hydration and the notes are short, but on a very small window they scroll too. */
+.home-pane[data-pane="0"],
+.info-pane {
+  overflow-y: auto;
 }
 
 /* Hydration gets a solid colour of its own, like the other three boxes. */
@@ -787,6 +802,14 @@ h1 {
   .home-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
+  }
+  /* Stacked, the right half sits in its own row, so it sizes to its content
+     again; only the to-do list is capped. */
+  .home-stats {
+    contain: none;
+  }
+  .todo-list {
+    max-height: 22em;
   }
 }
 
@@ -1943,7 +1966,11 @@ input:focus-visible {
 .todo-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  /* Room for the scrollbar, so it never sits on top of the rows. */
+  padding: 0 0.35em 0 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-line) transparent;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 0.4em;
