@@ -1804,6 +1804,19 @@ input:focus-visible {
     border-color 0.35s ease;
 }
 
+/* Start is the one call to action while nothing runs: a solid button in the
+   box's colour, white text, so it reads on every tint. (Once running it becomes
+   Reset, styled with the other quiet buttons.) */
+.home-layout:not(.home-running) #start-timer:not(:disabled) {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.home-layout:not(.home-running) #start-timer:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+
 .home-layout .home-panel-title {
   color: var(--accent);
   transition: color 0.35s ease;

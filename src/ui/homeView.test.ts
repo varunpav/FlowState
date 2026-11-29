@@ -78,10 +78,10 @@ beforeEach(() => {
 });
 
 describe("renderTimers — hero states", () => {
-  it("shows 00:00 and 'Not started' when hydration is enabled but idle", () => {
+  it("shows 00:00 and 'Hydration' when hydration is enabled but idle", () => {
     const { el, view } = fixture();
     view.renderTimers(model({ hero: { state: "idle", remainingMs: null } }));
-    expect(el.heroLabelEl.textContent).toBe("Not started");
+    expect(el.heroLabelEl.textContent).toBe("Hydration");
     expect(el.heroCountdownEl.textContent).toBe("00:00");
     expect(el.heroEl.classList.contains("hero-off")).toBe(false);
   });

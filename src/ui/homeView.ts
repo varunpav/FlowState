@@ -293,7 +293,7 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       if (hero.state === "off") {
         el.heroLabelEl.textContent = "Hydration off";
       } else if (hero.state === "idle") {
-        el.heroLabelEl.textContent = "Not started";
+        el.heroLabelEl.textContent = REMINDER_LABELS.hydration;
       } else {
         el.heroLabelEl.textContent = hydrationHeroLabel(pauseReason);
       }
