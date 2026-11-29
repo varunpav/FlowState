@@ -311,7 +311,7 @@ h1 {
 }
 
 .hero-track .hero-countdown {
-  font-size: min(4.6em, 16cqi);
+  font-size: min(7em, 19cqi);
   line-height: 1.15;
 }
 
@@ -669,25 +669,30 @@ h1 {
 }
 
 /* Home is one neat rectangle split in half: the timer, its buttons and a
-   skinny player on the left, timer & stats on the right. Both halves stretch to
-   the same height, so their tops and bottoms line up. The wordmark spans the
-   top. */
+   skinny player on the left, timer & stats on the right. It fills the window,
+   and both halves stretch to the same height. Type grows with the window so a
+   maximized one doesn't leave a small UI in a big page. */
 .home-layout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 1em;
-  row-gap: 0.8em;
-  align-content: center;
+  grid-template-rows: auto 1fr;
+  gap: 1em;
   align-items: stretch;
   width: 100%;
-  max-width: 62em;
+  max-width: 100rem;
   margin: 0 auto;
-  padding: 3vh 1.2em;
+  padding: 1.1em 1.4em 1.4em;
+  font-size: clamp(1rem, min(1.4vw, 2.1vh), 1.3rem);
 }
 
 .home-layout .brand {
   grid-column: 1 / -1;
-  justify-self: center;
+  justify-self: start;
+  margin: 0;
+}
+
+.home-layout .wordmark {
+  font-size: 1.6em;
 }
 
 .home-column {
@@ -696,7 +701,7 @@ h1 {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.7em;
+  gap: 0.8em;
 }
 
 /* The timer box soaks up whatever height the stats panel has to spare. */
@@ -725,13 +730,63 @@ h1 {
 
 .home-stats .home-panel {
   flex: 1;
-  justify-content: center;
+}
+
+/* Hydration gets a solid colour of its own, like the other three boxes. */
+.home-timer #hero {
+  background: linear-gradient(160deg, #3f98bd 0%, #1d5f80 100%);
+  border-color: #17506c;
+}
+
+.home-timer #hero .hero-label {
+  color: rgba(240, 250, 255, 0.88);
+}
+
+.home-timer #hero .hero-countdown {
+  color: #f3fbff;
+}
+
+.home-timer .hero-track > .hero {
+  border-radius: 22px;
+}
+
+.home-timer .home-controls {
+  gap: 0.8em;
+}
+
+.home-timer .home-controls button {
+  min-height: 3.1em;
+  border-radius: var(--radius);
+  font-size: 1em;
+  font-weight: 600;
+}
+
+/* While running, both buttons step back to quiet cards so the countdown leads.
+   Paused fills in, so it stays legible as a state. */
+.home-running .home-controls button {
+  background: var(--tan-surface);
+  border-color: var(--tan-border);
+  box-shadow: var(--shadow);
+  color: var(--blue-dark);
+}
+
+.home-running .home-controls button:hover {
+  background: var(--blue-light);
+  border-color: var(--blue);
+}
+
+.home-running .home-controls .pause-btn-active,
+.home-running .home-controls .pause-btn-active:hover {
+  background: var(--blue);
+  border-color: var(--blue-dark);
+  color: var(--tan-surface);
 }
 
 /* Too narrow for halves: stack. */
 @media (max-width: 720px) {
   .home-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 }
 
@@ -750,8 +805,8 @@ h1 {
 }
 
 .media-art {
-  width: 2.8em;
-  height: 2.8em;
+  width: 3.4em;
+  height: 3.4em;
   flex-shrink: 0;
   border-radius: 8px;
   object-fit: cover;
@@ -861,14 +916,31 @@ h1 {
 .home-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.9em;
+  gap: 1em;
   width: 100%;
-  max-width: 26em;
-  padding: 0.9em 1em;
+  padding: 1.1em 1.3em 1.3em;
   background: var(--tan-surface);
   border: 1px solid var(--tan-border);
-  border-radius: var(--radius);
+  border-radius: 22px;
   box-shadow: var(--shadow);
+}
+
+.home-panel-title {
+  margin: 0;
+  font-size: 1.15em;
+  font-weight: 700;
+  text-align: left;
+  color: var(--blue-dark);
+}
+
+.home-panel-label {
+  margin: 0;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--ink-soft);
 }
 
 /* Fill the panel edge to edge. */
@@ -877,11 +949,44 @@ h1 {
   max-width: none;
 }
 
-.home-panel-title {
-  margin: 0;
-  font-size: 0.85em;
-  font-weight: 500;
-  color: var(--ink-soft);
+.home-panel .interval-card {
+  gap: 0.2em;
+}
+
+/* The water section takes the rest of the panel and spreads out to fill it. */
+.home-panel .water-card {
+  flex: 1;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding-top: 0.9em;
+  border-top: 1px solid var(--tan-border);
+}
+
+.home-panel .ring-container {
+  width: 10em;
+  height: 10em;
+}
+
+.home-panel .bars-wrap {
+  height: 7em;
+}
+
+.home-panel .water-streak {
+  justify-content: center;
+  margin-top: 0.4em;
+}
+
+.water-range-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5em;
+}
+
+.water-range-stats .water-range-stat {
+  padding: 0.6em 0.8em;
+  text-align: center;
+  background: var(--tan-surface-sunken);
+  border-radius: 12px;
 }
 
 .home-panel input[type="range"] {
@@ -914,43 +1019,9 @@ h1 {
     width: 7.5em;
     height: 7.5em;
   }
-}
-
-/* Running: strip the page down to the countdown. The wordmark, the buttons'
-   emphasis and the page's top-anchored layout are all setup-time framing —
-   once a timer is actually going, the only thing worth any visual weight is
-   the number. */
-.home-running {
-  padding-top: 0;
-}
-
-.home-running .brand {
-  display: none;
-}
-
-.home-running .hero-track .hero-countdown {
-  font-size: min(5.6em, 17cqi);
-}
-
-.home-running .home-controls button {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--ink-soft);
-  font-size: 0.85em;
-}
-
-.home-running .home-controls button:hover {
-  background-color: var(--blue-light);
-  color: var(--blue-dark);
-}
-
-/* Paused has to stay legible as a state, not just quietly ghost out with
-   everything else — the hero label alone is too easy to miss. */
-.home-running .home-controls .pause-btn-active {
-  background-color: var(--blue);
-  border-color: var(--blue-dark);
-  color: var(--tan-surface);
+  .home-panel .bars-wrap {
+    height: 4em;
+  }
 }
 
 .interval-slider-value {
