@@ -29,7 +29,9 @@
   --shadow: 0 1px 2px rgba(55, 48, 31, 0.06), 0 8px 24px -10px rgba(55, 48, 31, 0.2);
   --shadow-lg: 0 4px 8px rgba(29, 95, 128, 0.1), 0 24px 48px -16px rgba(29, 95, 128, 0.3);
 
-  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", serif;
+  /* Calibri ships with Windows (and Office); Carlito is its metric-compatible
+     open-source twin, then the system sans as a last resort. */
+  font-family: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   font-weight: 400;
@@ -192,13 +194,8 @@ h1 {
   color: var(--ink);
 }
 
-/* Windows never has Iowan Old Style (a macOS font) — this app is Windows-only,
-   so the wordmark's real rendered font was always Palatino Linotype by
-   fallback. Constantia is Windows-native, warmer and better-hinted at small
-   sizes, so the wordmark asks for it directly instead of relying on a dead
-   first choice. */
+/* Same font as everything else; just bold. */
 .wordmark {
-  font-family: "Constantia", "Cambria", Georgia, serif;
   font-weight: 700;
   letter-spacing: 0.005em;
 }
