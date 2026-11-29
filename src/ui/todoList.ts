@@ -9,6 +9,7 @@ import {
   removeTodo,
   setDue,
   sortTodos,
+  toggleDoing,
   toggleTodo,
   type QuickDue,
   type Todo,
@@ -42,6 +43,10 @@ export interface TodoList {
 
 const CHECK_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const PLAY_SVG =
+  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg>';
+const STOP_SVG =
+  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const CALENDAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
 
@@ -83,6 +88,7 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
     const li = document.createElement("li");
     li.className = "todo-item";
     li.classList.toggle("todo-done", todo.done);
+    li.classList.toggle("todo-doing", Boolean(todo.doing));
     li.dataset["id"] = todo.id;
 
     const check = document.createElement("button");
@@ -121,13 +127,30 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
     } else {
       textEl = document.createElement("span");
       textEl.className = "todo-text";
-      textEl.textContent = todo.text;
       textEl.title = "Double-click to edit";
+      if (todo.doing) {
+        const tag = document.createElement("span");
+        tag.className = "todo-doing-tag";
+        tag.textContent = "Working on";
+        textEl.append(tag);
+      }
+      textEl.append(todo.text);
       textEl.addEventListener("dblclick", () => {
         editingId = todo.id;
         render();
       });
     }
+
+    // Play starts working on this task; on the current task it's a stop button.
+    const doing = document.createElement("button");
+    doing.type = "button";
+    doing.className = "todo-start";
+    doing.hidden = todo.done;
+    doing.innerHTML = todo.doing ? STOP_SVG : PLAY_SVG;
+    doing.setAttribute("aria-pressed", String(Boolean(todo.doing)));
+    doing.setAttribute("aria-label", todo.doing ? `Stop working on "${todo.text}"` : `Work on "${todo.text}"`);
+    doing.title = todo.doing ? "Stop working on this" : "Work on this now";
+    doing.addEventListener("click", () => commit(toggleDoing(todos, todo.id)));
 
     const due = document.createElement("button");
     due.type = "button";
@@ -150,7 +173,7 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
     remove.textContent = "×";
     remove.addEventListener("click", () => commit(removeTodo(todos, todo.id)));
 
-    li.append(check, textEl, due, remove);
+    li.append(check, textEl, doing, due, remove);
     return li;
   }
 

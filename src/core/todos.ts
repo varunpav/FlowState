@@ -7,6 +7,8 @@ export interface Todo {
   done: boolean;
   due: string | null;
   createdMs: number;
+  /** The one task being worked on right now. At most one task has it; absent otherwise. */
+  doing?: true;
 }
 
 export type DueStatus = "overdue" | "today" | "soon" | "later" | "none";
@@ -37,8 +39,32 @@ export function addTodo(todos: readonly Todo[], text: string, due: string | null
   return [...todos, { id, text: trimmed, done: false, due, createdMs: nowMs }];
 }
 
+function withoutDoing(todo: Todo): Todo {
+  const { doing: _doing, ...rest } = todo;
+  return rest;
+}
+
+/** Finishing a task also stops working on it. */
 export function toggleTodo(todos: readonly Todo[], id: string): Todo[] {
-  return todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
+  return todos.map((t) => (t.id === id ? withoutDoing({ ...t, done: !t.done }) : t));
+}
+
+/**
+ * Marks `id` as the task being worked on (reopening it if it was done), and
+ * clears that from every other task. Calling it on the current task stops it.
+ */
+export function toggleDoing(todos: readonly Todo[], id: string): Todo[] {
+  const target = todos.find((t) => t.id === id);
+  if (!target) return [...todos];
+  const starting = !target.doing;
+  return todos.map((t) => {
+    if (t.id === id && starting) return { ...t, done: false, doing: true };
+    return t.doing ? withoutDoing(t) : t;
+  });
+}
+
+export function currentTodo(todos: readonly Todo[]): Todo | null {
+  return todos.find((t) => t.doing) ?? null;
 }
 
 /** An edit to blank text deletes the task, like most to-do apps. */
@@ -60,9 +86,10 @@ export function clearCompleted(todos: readonly Todo[]): Todo[] {
   return todos.filter((t) => !t.done);
 }
 
-/** Open before done; then soonest due first (no date last); then oldest first. */
+/** The current task first; open before done; then soonest due first (no date last); then oldest first. */
 export function sortTodos(todos: readonly Todo[]): Todo[] {
   return [...todos].sort((a, b) => {
+    if (Boolean(a.doing) !== Boolean(b.doing)) return a.doing ? -1 : 1;
     if (a.done !== b.done) return a.done ? 1 : -1;
     if (a.due !== b.due) {
       if (a.due === null) return 1;
@@ -131,13 +158,16 @@ export function normalizeTodos(raw: unknown): Todo[] {
     if (typeof id !== "string" || !id || seen.has(id)) continue;
     if (typeof text !== "string" || !text.trim()) continue;
     seen.add(id);
-    out.push({
+    const todo: Todo = {
       id,
       text: text.trim(),
       done: done === true,
       due: isDayKey(due) ? due : null,
       createdMs: typeof createdMs === "number" && Number.isFinite(createdMs) ? createdMs : 0,
-    });
+    };
+    // Only an open task can be in progress, and only the first one that claims it.
+    if (r["doing"] === true && !todo.done && !out.some((t) => t.doing)) todo.doing = true;
+    out.push(todo);
   }
   return out;
 }

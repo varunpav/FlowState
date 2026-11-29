@@ -114,6 +114,24 @@ describe("initTodoList", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it("marks a task as the one being worked on, pinned and tagged at the top", () => {
+    const { onChange, rows, texts } = setup([
+      { id: "a", text: "A", done: false, due: null, createdMs: 1 },
+      { id: "b", text: "B", done: false, due: null, createdMs: 2 },
+    ]);
+    rows()[1]!.querySelector<HTMLButtonElement>(".todo-start")!.click();
+    expect(rows()[0]?.classList.contains("todo-doing")).toBe(true);
+    expect(rows()[0]?.querySelector(".todo-doing-tag")?.textContent).toBe("Working on");
+    expect(texts()[0]).toContain("B");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: "b", doing: true })]),
+    );
+
+    // Pressing it again (now a stop button) clears it.
+    rows()[0]!.querySelector<HTMLButtonElement>(".todo-start")!.click();
+    expect(rows().some((r) => r.classList.contains("todo-doing"))).toBe(false);
+  });
+
   it("deletes a task", () => {
     const { onChange, rows } = setup([{ id: "a", text: "A", done: false, due: null, createdMs: 0 }]);
     rows()[0]!.querySelector<HTMLButtonElement>(".todo-remove")!.click();

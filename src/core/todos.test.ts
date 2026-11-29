@@ -11,6 +11,8 @@ import {
   removeTodo,
   setDue,
   sortTodos,
+  currentTodo,
+  toggleDoing,
   toggleTodo,
   type Todo,
 } from "./todos";
@@ -58,6 +60,39 @@ describe("editing the list", () => {
 
   it("clears only the completed tasks", () => {
     expect(clearCompleted([todo("a", { done: true }), todo("b")]).map((t) => t.id)).toEqual(["b"]);
+  });
+});
+
+describe("working on a task", () => {
+  it("marks one task as current at a time, and toggles it off again", () => {
+    let list = toggleDoing([todo("a"), todo("b")], "a");
+    expect(currentTodo(list)?.id).toBe("a");
+    list = toggleDoing(list, "b");
+    expect(list.filter((t) => t.doing).map((t) => t.id)).toEqual(["b"]);
+    list = toggleDoing(list, "b");
+    expect(currentTodo(list)).toBeNull();
+  });
+
+  it("finishing the current task stops it; restarting a done task reopens it", () => {
+    let list = toggleTodo(toggleDoing([todo("a")], "a"), "a");
+    expect(list[0]).toMatchObject({ done: true });
+    expect(currentTodo(list)).toBeNull();
+    list = toggleDoing(list, "a");
+    expect(list[0]).toMatchObject({ done: false, doing: true });
+  });
+
+  it("pins the current task above everything else", () => {
+    const sorted = sortTodos([todo("due-today", { due: TODAY }), todo("later", { doing: true })]);
+    expect(sorted.map((t) => t.id)).toEqual(["later", "due-today"]);
+  });
+
+  it("loads at most one open in-progress task", () => {
+    const loaded = normalizeTodos([
+      { id: "a", text: "A", done: true, doing: true },
+      { id: "b", text: "B", doing: true },
+      { id: "c", text: "C", doing: true },
+    ]);
+    expect(loaded.filter((t) => t.doing).map((t) => t.id)).toEqual(["b"]);
   });
 });
 

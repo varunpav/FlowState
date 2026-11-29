@@ -2037,6 +2037,92 @@ input:focus-visible {
   cursor: text;
 }
 
+/* The task being worked on: tinted, with a thick bar in the box's colour and
+   a tag, pinned to the top of the list. */
+.todo-item.todo-doing {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.todo-doing .todo-text {
+  font-weight: 600;
+}
+
+.todo-doing-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-right: 0.5em;
+  padding: 0.05em 0.55em;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: 0.15em;
+}
+
+/* A softly pulsing dot: "live". */
+.todo-doing-tag::before {
+  content: "";
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 999px;
+  background: #fff;
+  animation: todo-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes todo-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.todo-start {
+  flex-shrink: 0;
+  width: 1.8em;
+  height: 1.8em;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  opacity: 0;
+}
+
+.todo-start[hidden] {
+  display: none;
+}
+
+.todo-start svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+.todo-item:hover .todo-start,
+.todo-start:focus-visible,
+.todo-doing .todo-start {
+  opacity: 1;
+}
+
+.todo-start:hover,
+.todo-start:active {
+  background: var(--accent);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-doing-tag::before {
+    animation: none;
+  }
+}
+
 .todo-done {
   opacity: 0.55;
 }
