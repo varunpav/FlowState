@@ -159,3 +159,65 @@ describe("initTodoList", () => {
     expect(el.dueMenuEl.hidden).toBe(true);
   });
 });
+
+describe("initTodoList — progress on the working task", () => {
+  const task = (over: Partial<Todo>): Todo => ({ id: "a", text: "Essay", done: false, due: null, createdMs: 1, ...over });
+  const handleOf = (row: Element) => row.querySelector<HTMLElement>(".todo-progress-handle");
+
+  it("only the working task has a handle, showing its saved progress", () => {
+    const { rows } = setup([task({ doing: true, progress: 40 }), task({ id: "b", text: "Other", progress: 70 })]);
+    const [working, other] = rows();
+    expect(handleOf(other!)).toBeNull();
+    expect(handleOf(working!)!.getAttribute("aria-valuenow")).toBe("40");
+    expect(working!.style.getPropertyValue("--progress")).toBe("40%");
+    expect(working!.classList.contains("todo-has-progress")).toBe(true);
+    expect(working!.querySelector(".todo-doing-tag")!.textContent).toBe("Working on · 40%");
+  });
+
+  it("steps with the keys, clamps at the ends, saves, and keeps focus on the handle", () => {
+    const { rows, onChange } = setup([task({ doing: true, progress: 95 })]);
+    const key = (k: string) =>
+      handleOf(rows()[0]!)!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    handleOf(rows()[0]!)!.focus();
+    key("ArrowRight");
+    expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ progress: 100 })]);
+    key("ArrowRight"); // already full: nothing to save
+    expect(onChange).toHaveBeenCalledTimes(1);
+    key("PageDown");
+    expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ progress: 90 })]);
+    expect(document.activeElement).toBe(handleOf(rows()[0]!));
+    key("Home");
+    expect(onChange.mock.lastCall![0][0]).not.toHaveProperty("progress");
+    expect(rows()[0]!.querySelector(".todo-doing-tag")!.textContent).toBe("Working on");
+    expect(rows()[0]!.classList.contains("todo-has-progress")).toBe(false);
+  });
+
+  it("follows a drag and saves once, on release", () => {
+    const { rows, onChange } = setup([task({ doing: true })]);
+    const row = rows()[0]!;
+    row.getBoundingClientRect = () => ({ left: 100, width: 400, top: 0, right: 500, bottom: 40, height: 40, x: 100, y: 0, toJSON: () => ({}) });
+    const handle = handleOf(row)!;
+    const pointer = (type: string, clientX: number) =>
+      handle.dispatchEvent(new PointerEvent(type, { clientX, button: 0, pointerId: 1, bubbles: true }));
+    pointer("pointerdown", 100);
+    pointer("pointermove", 250);
+    expect(row.style.getPropertyValue("--progress")).toBe("38%");
+    pointer("pointermove", 900); // past the end
+    expect(row.style.getPropertyValue("--progress")).toBe("100%");
+    pointer("pointermove", 300);
+    expect(onChange).not.toHaveBeenCalled();
+    pointer("pointerup", 300);
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ progress: 50 })]);
+    // The row was rebuilt; the keys keep working without clicking the grip again.
+    expect(document.activeElement).toBe(handleOf(rows()[0]!));
+  });
+
+  it("hides the fill when work stops, and brings it back on resume", () => {
+    const { rows } = setup([task({ doing: true, progress: 30 })]);
+    rows()[0]!.querySelector<HTMLButtonElement>(".todo-start")!.click();
+    expect(handleOf(rows()[0]!)).toBeNull();
+    rows()[0]!.querySelector<HTMLButtonElement>(".todo-start")!.click();
+    expect(handleOf(rows()[0]!)!.getAttribute("aria-valuenow")).toBe("30");
+  });
+});

@@ -8,6 +8,7 @@ import {
   quickDue,
   removeTodo,
   setDue,
+  setProgress,
   sortTodos,
   toggleDoing,
   toggleTodo,
@@ -50,10 +51,17 @@ const STOP_SVG =
 const CALENDAR_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
 
+/** Arrow keys move progress this much; Page Up/Down twice as far. */
+const PROGRESS_STEP = 5;
+
 function defaultId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function doingTagText(percent: number): string {
+  return percent > 0 ? `Working on · ${percent}%` : "Working on";
 }
 
 /**
@@ -70,6 +78,8 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
   /** Who the open due menu is choosing for: the add row, or a task id. */
   let menuTarget: "add" | string | null = null;
   let editingId: string | null = null;
+  /** A task whose progress handle should get focus back after the next render (keyboard edits). */
+  let focusProgressFor: string | null = null;
 
   const dateInput = el.dueMenuEl.querySelector<HTMLInputElement>('input[type="date"]');
 
@@ -134,7 +144,7 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
       if (todo.doing) {
         const tag = document.createElement("span");
         tag.className = "todo-doing-tag";
-        tag.textContent = "Working on";
+        tag.textContent = doingTagText(todo.progress ?? 0);
         textEl.append(tag);
       }
       textEl.append(todo.text);
@@ -177,11 +187,106 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
     remove.addEventListener("click", () => commit(removeTodo(todos, todo.id)));
 
     li.append(check, textEl, doing, due, remove);
+    if (todo.doing) li.append(progressHandle(li, todo));
     return li;
+  }
+
+  /**
+   * The slim grip at the edge of the working task's progress shading. Dragging
+   * only repaints this row (a render would rebuild it and lose the drag); the
+   * value is saved once, on release.
+   */
+  function progressHandle(li: HTMLLIElement, todo: Todo): HTMLElement {
+    let shown = todo.progress ?? 0;
+    const handle = document.createElement("div");
+    handle.className = "todo-progress-handle";
+    handle.tabIndex = 0;
+    handle.setAttribute("role", "slider");
+    handle.setAttribute("aria-label", `Progress on "${todo.text}"`);
+    handle.setAttribute("aria-valuemin", "0");
+    handle.setAttribute("aria-valuemax", "100");
+
+    function paint(percent: number) {
+      shown = percent;
+      li.style.setProperty("--progress", `${percent}%`);
+      // Above 0 the grip hides and the shading's edge itself is what you drag.
+      li.classList.toggle("todo-has-progress", percent > 0);
+      handle.setAttribute("aria-valuenow", String(percent));
+      handle.setAttribute("aria-valuetext", `${percent}%`);
+      handle.title = `${percent}% done · drag to change`;
+      const tag = li.querySelector(".todo-doing-tag");
+      if (tag) tag.textContent = doingTagText(percent);
+    }
+
+    /** Saving rebuilds the row; a focused grip gets focus back on the new one. */
+    function save(percent: number) {
+      if (percent === (todo.progress ?? 0)) return;
+      if (document.activeElement === handle) focusProgressFor = todo.id;
+      commit(setProgress(todos, todo.id, percent));
+      focusProgressFor = null;
+    }
+
+    function percentAt(clientX: number): number {
+      const box = li.getBoundingClientRect();
+      if (box.width <= 0) return shown;
+      return Math.round(Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * 100);
+    }
+
+    handle.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      handle.setPointerCapture?.(event.pointerId);
+      handle.focus();
+      li.classList.add("todo-dragging");
+      paint(percentAt(event.clientX));
+    });
+    handle.addEventListener("pointermove", (event) => {
+      if (li.classList.contains("todo-dragging")) paint(percentAt(event.clientX));
+    });
+    const release = () => {
+      if (!li.classList.contains("todo-dragging")) return;
+      li.classList.remove("todo-dragging");
+      save(shown);
+    };
+    handle.addEventListener("pointerup", release);
+    handle.addEventListener("pointercancel", release);
+    handle.addEventListener("lostpointercapture", release);
+    // Nothing under the handle should treat the press as its own.
+    handle.addEventListener("click", (event) => event.stopPropagation());
+    handle.addEventListener("dblclick", (event) => event.stopPropagation());
+
+    handle.addEventListener("keydown", (event) => {
+      const next =
+        event.key === "ArrowRight" || event.key === "ArrowUp"
+          ? shown + PROGRESS_STEP
+          : event.key === "ArrowLeft" || event.key === "ArrowDown"
+            ? shown - PROGRESS_STEP
+            : event.key === "PageUp"
+              ? shown + PROGRESS_STEP * 2
+              : event.key === "PageDown"
+                ? shown - PROGRESS_STEP * 2
+                : event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? 100
+                    : null;
+      if (next === null) return;
+      event.preventDefault();
+      const value = Math.min(100, Math.max(0, next));
+      paint(value);
+      save(value);
+    });
+
+    paint(shown);
+    return handle;
   }
 
   function render() {
     el.listEl.replaceChildren(...sortTodos(todos).map(rowFor));
+    if (focusProgressFor !== null) {
+      el.listEl.querySelector<HTMLElement>(`li[data-id="${CSS.escape(focusProgressFor)}"] .todo-progress-handle`)?.focus();
+    }
     el.emptyEl.hidden = todos.length > 0;
     el.clearBtn.hidden = !todos.some((t) => t.done);
     renderAddDue();

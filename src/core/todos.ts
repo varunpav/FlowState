@@ -9,6 +9,8 @@ export interface Todo {
   createdMs: number;
   /** The one task being worked on right now. At most one task has it; absent otherwise. */
   doing?: true;
+  /** How far along the task is, as a whole percent (1-100). Absent means none yet. */
+  progress?: number;
 }
 
 export type DueStatus = "overdue" | "today" | "soon" | "later" | "none";
@@ -60,6 +62,22 @@ export function toggleDoing(todos: readonly Todo[], id: string): Todo[] {
   return todos.map((t) => {
     if (t.id === id && starting) return { ...t, done: false, doing: true };
     return t.doing ? withoutDoing(t) : t;
+  });
+}
+
+/** A whole percent from 0 to 100, or null for anything that isn't a number. */
+export function clampProgress(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
+/** Sets a task's progress. 0 removes the field, so an untouched task saves as before. */
+export function setProgress(todos: readonly Todo[], id: string, percent: number): Todo[] {
+  const value = clampProgress(percent) ?? 0;
+  return todos.map((t) => {
+    if (t.id !== id) return t;
+    const { progress: _progress, ...rest } = t;
+    return value > 0 ? { ...rest, progress: value } : rest;
   });
 }
 
@@ -167,6 +185,8 @@ export function normalizeTodos(raw: unknown): Todo[] {
     };
     // Only an open task can be in progress, and only the first one that claims it.
     if (r["doing"] === true && !todo.done && !out.some((t) => t.doing)) todo.doing = true;
+    const progress = clampProgress(r["progress"]);
+    if (progress) todo.progress = progress;
     out.push(todo);
   }
   return out;

@@ -10,6 +10,7 @@ import {
   quickDue,
   removeTodo,
   setDue,
+  setProgress,
   sortTodos,
   currentTodo,
   toggleDoing,
@@ -189,5 +190,41 @@ describe("normalizeTodos", () => {
   it("returns an empty list for anything that isn't an array", () => {
     expect(normalizeTodos(undefined)).toEqual([]);
     expect(normalizeTodos({ a: 1 })).toEqual([]);
+  });
+});
+
+describe("progress", () => {
+  const base = (): Todo[] => [
+    { id: "a", text: "A", done: false, due: null, createdMs: 1, doing: true },
+    { id: "b", text: "B", done: false, due: null, createdMs: 2 },
+  ];
+
+  it("sets a whole, clamped percent on one task only", () => {
+    expect(setProgress(base(), "a", 42.6)[0]!.progress).toBe(43);
+    expect(setProgress(base(), "a", 140)[0]!.progress).toBe(100);
+    expect(setProgress(base(), "a", 40)[1]).toEqual(base()[1]);
+  });
+
+  it("removes the field at zero or below", () => {
+    const started = setProgress(base(), "a", 30);
+    expect(setProgress(started, "a", 0)[0]).not.toHaveProperty("progress");
+    expect(setProgress(started, "a", -5)[0]).not.toHaveProperty("progress");
+  });
+
+  it("is kept when the task is stopped, finished or reopened", () => {
+    const started = setProgress(base(), "a", 60);
+    expect(toggleDoing(started, "a")[0]!.progress).toBe(60);
+    expect(toggleTodo(started, "a")[0]!.progress).toBe(60);
+  });
+
+  it("loads a good value, rounded and clamped, and drops junk", () => {
+    const loaded = normalizeTodos([
+      { id: "a", text: "A", progress: 55.4 },
+      { id: "b", text: "B", progress: 250 },
+      { id: "c", text: "C", progress: "50" },
+      { id: "d", text: "D", progress: 0 },
+      { id: "e", text: "E", progress: Number.NaN },
+    ]);
+    expect(loaded.map((t) => t.progress)).toEqual([55, 100, undefined, undefined, undefined]);
   });
 });

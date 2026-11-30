@@ -2393,11 +2393,107 @@ body[data-accent="stand"],
 }
 
 /* The task being worked on: tinted, with a thick bar in the box's colour and
-   a tag, pinned to the top of the list. */
+   a tag, pinned to the top of the list. Its progress shades the row from the
+   left in a slightly deeper tint, only a few shades off, so text on either
+   side of the edge reads the same. */
+@property --progress {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
 .todo-item.todo-doing {
-  background: var(--accent-soft);
+  --todo-fill: color-mix(in srgb, var(--accent-solid) 15%, var(--accent-soft));
+  position: relative;
+  background:
+    linear-gradient(to right, var(--todo-fill) var(--progress), transparent var(--progress)),
+    var(--accent-soft);
   border-color: var(--accent);
   box-shadow: inset 4px 0 0 var(--accent);
+  transition:
+    opacity 0.2s,
+    --progress 0.25s ease-out;
+}
+
+.todo-item.todo-dragging {
+  transition: opacity 0.2s;
+  cursor: ew-resize;
+}
+
+/* Layers: the text, then the progress grip (so it can be grabbed anywhere
+   along the row), then the row's buttons (so they still take clicks where the
+   grip overlaps them). */
+.todo-doing > :not(.todo-progress-handle) {
+  position: relative;
+  z-index: 1;
+}
+
+.todo-doing > button,
+.todo-doing > input {
+  z-index: 3;
+}
+
+.todo-doing > .todo-progress-handle {
+  z-index: 2;
+}
+
+/* At 0% the grip is a faint vertical line in the gap between the left bar and
+   the checkbox; its grab area stays inside that gap, so the check is untouched. */
+.todo-progress-handle {
+  position: absolute;
+  top: 0.7em;
+  bottom: 0.7em;
+  left: 6px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.3;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+  transition: opacity 0.15s;
+}
+
+.todo-progress-handle::before {
+  content: "";
+  position: absolute;
+  inset: -0.7em -1px -0.7em -3px;
+}
+
+/* Once there's progress the grip disappears: an invisible, full-height strip
+   along the shading's edge is what you drag. It sits under the row's buttons,
+   so they still win where they meet it. */
+.todo-has-progress .todo-progress-handle,
+.todo-item.todo-has-progress:hover .todo-progress-handle,
+.todo-has-progress.todo-dragging .todo-progress-handle {
+  top: 0;
+  bottom: 0;
+  left: clamp(0px, calc(var(--progress) - 7px), calc(100% - 14px));
+  width: 14px;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  opacity: 1;
+}
+
+.todo-has-progress .todo-progress-handle::before {
+  content: none;
+}
+
+/* Keyboard focus still needs something to see: a thin line on the edge. */
+.todo-has-progress .todo-progress-handle:focus-visible {
+  box-shadow: none;
+  background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
+}
+
+.todo-item:hover .todo-progress-handle,
+.todo-dragging .todo-progress-handle {
+  opacity: 0.85;
+}
+
+.todo-progress-handle:focus-visible {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--accent-line);
 }
 
 .todo-doing .todo-text {
@@ -2475,6 +2571,10 @@ body[data-accent="stand"],
 @media (prefers-reduced-motion: reduce) {
   .todo-doing-tag::before {
     animation: none;
+  }
+
+  .todo-item.todo-doing {
+    transition: opacity 0.2s;
   }
 }
 
