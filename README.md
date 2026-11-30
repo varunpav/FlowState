@@ -1,8 +1,10 @@
 # Flow State
 
-I built Flow State because hitting my daily water goal (a gallon a day) takes actual reminders, not willpower. It's also the project I used to get better at TypeScript.
+I built Flow State because hitting my daily water goal (a gallon a day) takes actual reminders, not willpower. It's also the project I used to get better at TypeScript and tackle Rust.
 
 It sits in the system tray, counts down in the background, and interrupts you when it's time to drink: either a full-screen takeover or a quiet notification, your choice.
+
+I also integrated Pomodoro timers (shoutout `pomofocus.io`) as it helps me focus on work, media controls to change music while locked in, as well as both stand up and eye break reminders!
 
 ## What it does
 
