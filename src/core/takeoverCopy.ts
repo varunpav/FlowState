@@ -7,11 +7,7 @@ export interface TakeoverCopy {
   notificationBody: string;
 }
 
-/**
- * Eye break is a plain prompt with a Done button — no timed 20-second
- * countdown (explicit user decision, overriding the design agent's
- * recommendation to time it).
- */
+/** Eye break and stand up only ever notify now; their copy is the notification text. */
 const STATIC_COPY: Record<Exclude<ReminderKind, "pomodoro">, TakeoverCopy> = {
   hydration: {
     title: "Time to hydrate",

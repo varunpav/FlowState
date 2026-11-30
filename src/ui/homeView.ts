@@ -1,3 +1,4 @@
+import { boxControls, type BoxState } from "../core/boxControls";
 import { REMINDER_LABELS, type ReminderKind } from "../core/reminders";
 import { formatCountdown } from "../core/format";
 import type { TimerRowModel } from "../core/timerRow";
@@ -14,6 +15,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const INACTIVE_COUNTDOWN = "00:00";
 /** Same order as the carousel boxes. */
 const ACCENTS = ["hydration", "pomodoro", "eye", "stand"] as const;
+/** The reminder behind each box, same order. */
+const BOX_KINDS: readonly ReminderKind[] = ["hydration", "pomodoro", "eyeBreak", "standUp"];
 
 /** Only meaningful while hydration is actually running — the idle/off hero states use their own fixed labels regardless of pauseReason. */
 function hydrationHeroLabel(pauseReason: PauseReason | null): string {
@@ -54,6 +57,8 @@ export interface HomeViewElements {
   intervalSliderValueEl: HTMLElement;
   startTimerBtn: HTMLButtonElement;
   pauseBtn: HTMLButtonElement;
+  /** The selected box's On/Off switch, shown in Pause's place while it isn't counting. */
+  reminderToggleBtn: HTMLButtonElement;
 }
 
 export interface HomeViewOptions {
@@ -62,14 +67,15 @@ export interface HomeViewOptions {
   /** Slider is bound to `change`, not `input` — firing per-pixel would spam settings writes. Only ever updates the stored value; never arms anything on its own. */
   onIntervalChanged: (minutes: number) => void;
   /**
-   * The Start/Reset timer button — a single two-state toggle. The caller
-   * (main.ts) decides which action this is by checking whether hydration is
-   * currently armed: unarmed arms everything enabled at its slider/settings
-   * value, armed blanks everything back to unarmed. `minutes` is always the
-   * slider's current value, used only by the arm path.
+   * The buttons under the box all act on that box's reminder only.
+   * Start arms it (hydration at the slider's `minutes`); Reset disarms it.
    */
-  onStartTimer: (minutes: number) => void;
-  onPauseToggle: () => void;
+  onStart: (kind: ReminderKind, minutes: number) => void;
+  onReset: (kind: ReminderKind) => void;
+  /** `paused` is what the box is now: true asks to resume it. */
+  onPauseToggle: (kind: ReminderKind, paused: boolean) => void;
+  /** The On/Off switch: turns the reminder itself on or off (doesn't start it). */
+  onToggleEnabled: (kind: ReminderKind) => void;
 }
 
 export interface HomeView {
@@ -83,6 +89,8 @@ export interface HomeView {
   setIntervalMinutes(minutes: number): void;
   /** What the slider currently reads, in minutes — lets callers avoid clobbering an in-progress edit. */
   getIntervalMinutes(): number;
+  /** Brings that reminder's box forward in the carousel. */
+  showBox(kind: ReminderKind): void;
   /** `null` = running. `"system"` gets its own hero wording (see renderTimers) — a sleep/restart pause reads differently from one the user asked for. */
   setPause(reason: PauseReason | null): void;
 }
@@ -244,6 +252,7 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
     },
     (index) => {
       showPane(index);
+      paintControls();
       const text = latestCountdown[index];
       const target = countdownEls[index];
       if (target && text !== undefined) target.textContent = text;
@@ -275,6 +284,31 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
     countdownEls[index]!.textContent = text;
   }
   let pauseReason: PauseReason | null = null;
+  /** Each box's own state, refreshed every render; the buttons follow the one in view. */
+  const boxes: { state: BoxState; paused: boolean }[] = BOX_KINDS.map(() => ({ state: "off", paused: false }));
+
+  function selectedKind(): ReminderKind {
+    return BOX_KINDS[carousel.activeIndex()] ?? "hydration";
+  }
+
+  function paintControls() {
+    const box = boxes[carousel.activeIndex()] ?? boxes[0]!;
+    const controls = boxControls(box.state, box.paused, pauseReason !== null);
+    const label = REMINDER_LABELS[selectedKind()];
+    el.startTimerBtn.textContent = controls.primary === "start" ? "Start" : "Reset";
+    el.startTimerBtn.disabled = controls.primaryDisabled;
+    el.startTimerBtn.title = controls.primaryDisabled ? `Turn ${label} on first` : "";
+    el.pauseBtn.hidden = controls.secondary !== "pause";
+    el.pauseBtn.textContent = controls.pauseLabel;
+    el.pauseBtn.classList.toggle("pause-btn-active", controls.pauseLabel === "Resume");
+    el.reminderToggleBtn.hidden = controls.secondary !== "toggle";
+    el.reminderToggleBtn.setAttribute("aria-pressed", String(controls.on));
+    el.reminderToggleBtn.title = controls.on ? `Click to make ${label} inactive` : `Click to make ${label} active`;
+    const text = el.reminderToggleBtn.querySelector(".reminder-toggle-text");
+    if (text) text.textContent = controls.on ? "Active" : "Inactive";
+    // The page styling for "counting" (quiet buttons) follows the box in view.
+    el.containerEl.classList.toggle("home-running", box.state === "running");
+  }
 
   el.intervalSliderEl.addEventListener("change", () => {
     const minutes = Number(el.intervalSliderEl.value);
@@ -286,8 +320,16 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
     el.intervalSliderValueEl.textContent = `${el.intervalSliderEl.value} min`;
   });
 
-  el.startTimerBtn.addEventListener("click", () => options.onStartTimer(Number(el.intervalSliderEl.value)));
-  el.pauseBtn.addEventListener("click", () => options.onPauseToggle());
+  el.startTimerBtn.addEventListener("click", () => {
+    const box = boxes[carousel.activeIndex()];
+    if (box?.state === "running") options.onReset(selectedKind());
+    else options.onStart(selectedKind(), Number(el.intervalSliderEl.value));
+  });
+  el.pauseBtn.addEventListener("click", () => {
+    const box = boxes[carousel.activeIndex()];
+    options.onPauseToggle(selectedKind(), (box?.paused ?? false) || pauseReason !== null);
+  });
+  el.reminderToggleBtn.addEventListener("click", () => options.onToggleEnabled(selectedKind()));
 
   return {
     renderTimers(model: TimerRowModel) {
@@ -297,48 +339,35 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       // read 00:00 — the hero shouldn't imply a timer is running until the
       // user explicitly starts one. Paused keeps the countdown on screen while
       // running (only the label changes) — blanking it reads as a hang.
+      const heroRunning = hero.state === "running";
+      const heroPaused = heroRunning && hero.paused === true;
+      boxes[0] = { state: hero.state, paused: heroPaused };
       el.heroEl.classList.toggle("hero-off", hero.state === "off");
+      el.heroEl.classList.toggle("hero-paused", heroRunning && (heroPaused || pauseReason !== null));
       if (hero.state === "off") {
         el.heroLabelEl.textContent = "Hydration off";
       } else if (hero.state === "idle") {
         el.heroLabelEl.textContent = REMINDER_LABELS.hydration;
       } else {
-        el.heroLabelEl.textContent = hydrationHeroLabel(pauseReason);
+        el.heroLabelEl.textContent = heroPaused && pauseReason === null ? "Paused" : hydrationHeroLabel(pauseReason);
       }
-      const heroRunning = hero.state === "running";
       paintCountdown(
         0,
         heroRunning ? formatCountdown(hero.remainingMs as number) : INACTIVE_COUNTDOWN,
         heroRunning,
-        `${hero.state}|${pauseReason}`,
+        `${hero.state}|${pauseReason}|${heroPaused}`,
       );
-
-      // Drops the setup-time framing (wordmark, button emphasis) while a
-      // timer is running.
-      el.containerEl.classList.toggle("home-running", hero.state === "running");
-
-      // Start/Reset reflects whether ANYTHING is armed, not just hydration —
-      // otherwise switching hydration off would leave the button reading
-      // "Start timer" forever while Pomodoro/eye break keep counting below.
-      const anyArmed = hero.state === "running" || secondary.some((entry) => entry.running);
-      // secondary is already filtered to enabled kinds, so "off" + no
-      // secondary entries means literally nothing is enabled — a Start
-      // button that provably can't do anything shouldn't invite a click.
-      const anyEnabled = hero.state !== "off" || secondary.length > 0;
-      el.startTimerBtn.textContent = anyArmed ? "Reset timer" : "Start timer";
-      el.startTimerBtn.disabled = !anyEnabled;
-      el.startTimerBtn.title = anyEnabled ? "" : "Enable a reminder in Settings first";
-      // Nothing to pause/resume when nothing's armed — a fully interactive
-      // Pause button sitting over an idle hero is dead weight.
-      el.pauseBtn.hidden = !anyArmed;
 
       // Every other reminder gets its own always-present box too, so any timer
       // is readable at a glance.
       secondaryBoxes.forEach(({ kind, boxEl, labelEl }, i) => {
         const entry = secondary.find((candidate) => candidate.kind === kind);
         const running = entry?.running ?? false;
+        const paused = running && entry?.paused === true;
         const phase = entry?.phase;
+        boxes[i + 1] = { state: !entry ? "off" : running ? "running" : "idle", paused };
         boxEl.classList.toggle("hero-off", !running);
+        boxEl.classList.toggle("hero-paused", running && (paused || pauseReason !== null));
         if (kind === "pomodoro") {
           boxEl.classList.toggle("hero-pomodoro-break", phase === "break");
           if (pomodoroOnBreak !== (phase === "break")) {
@@ -348,14 +377,17 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
         }
         if (!entry) labelEl.textContent = `${REMINDER_LABELS[kind]} off`;
         else if (running && pauseReason !== null) labelEl.textContent = hydrationHeroLabel(pauseReason);
+        else if (paused) labelEl.textContent = "Paused";
         else labelEl.textContent = entry.label;
         paintCountdown(
           i + 1,
           entry && running ? formatCountdown(entry.displayMs) : INACTIVE_COUNTDOWN,
           running,
-          `${running}|${phase}|${pauseReason}`,
+          `${running}|${phase}|${pauseReason}|${paused}`,
         );
       });
+
+      paintControls();
     },
 
     renderWater(log: DailyLog, todayKey: string, goalOz: number) {
@@ -396,11 +428,12 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
 
     setPause(reason: PauseReason | null) {
       pauseReason = reason;
-      const isPaused = reason !== null;
-      el.pauseBtn.textContent = isPaused ? "Resume" : "Pause";
-      el.pauseBtn.classList.toggle("pause-btn-active", isPaused);
-      el.heroEl.classList.toggle("hero-paused", isPaused);
-      for (const { boxEl } of secondaryBoxes) boxEl.classList.toggle("hero-paused", isPaused);
+      paintControls();
+    },
+
+    showBox(kind: ReminderKind) {
+      const index = BOX_KINDS.indexOf(kind);
+      if (index >= 0) carousel.showSlide(index);
     },
   };
 }

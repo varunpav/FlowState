@@ -3,8 +3,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createChime } from "./audio/chime";
 import { formatCountdown } from "./core/format";
 import { isIdle } from "./core/idlePolicy";
-import { advancePomodoro, type PomodoroState } from "./core/pomodoro";
-import { nextDue, reconcileReminders, REMINDER_KINDS, REMINDER_LABELS, type ArmedReminder } from "./core/reminders";
+import { advancePomodoro, type PomodoroPhase, type PomodoroState } from "./core/pomodoro";
+import {
+  nextDue,
+  reconcileReminders,
+  REMINDER_LABELS,
+  type ArmedReminder,
+  type ReminderKind,
+} from "./core/reminders";
 import type { Settings } from "./core/settings";
 import { isStaleTick } from "./core/tickPolicy";
 import { timerRowModel } from "./core/timerRow";
@@ -18,6 +24,7 @@ import {
   onReminderDue,
   onTick,
   setPause,
+  setReminderPaused,
   setPauseMediaDuringTakeover,
   setPauseThresholdSeconds,
   setReminderConfigs,
@@ -56,8 +63,9 @@ function buildReminderConfigs(settings: Settings, pomodoroState: PomodoroState):
   const pauseWhenIdle = settings.idlePause.enabled;
   return [
     { kind: "hydration", alertStyle: settings.reminders.hydration.alertStyle, pauseWhenIdle },
-    { kind: "eyeBreak", alertStyle: settings.reminders.eyeBreak.alertStyle, pauseWhenIdle },
-    { kind: "standUp", alertStyle: settings.reminders.standUp.alertStyle, pauseWhenIdle },
+    // No full-screen alert for these two — always a notification.
+    { kind: "eyeBreak", alertStyle: "notify", pauseWhenIdle },
+    { kind: "standUp", alertStyle: "notify", pauseWhenIdle },
     // The one exception to "everything pauses when idle" — walking away IS
     // the Pomodoro break. The idle-pause switch can only ever make things
     // LESS pause-y (turn it off, nothing ever pauses); it must never
@@ -187,6 +195,12 @@ async function boot() {
     },
   );
   let lastArmed: ArmedReminder[] = [];
+  /**
+   * Reminders armed by Settings' test buttons, so their alert is handled as a
+   * test. For Pomodoro, the value is which phase the test pretends just ended.
+   */
+  const pendingTestAlerts = new Map<ReminderKind, PomodoroPhase | undefined>();
+
   let lastSnapshot: ReminderSnapshot[] = [];
   let pauseReason: PauseReason | null = null;
   let lastTitle = "";
@@ -234,6 +248,13 @@ async function boot() {
     homeView.renderWater(dailyLog, todayKey, settings.water.dailyGoalOz);
   }
 
+  // The hydration takeover shows the Stats page's health benefits.
+  const benefits = document.querySelector("#water-benefits");
+  if (benefits) {
+    document.querySelector("#takeover-benefits")!.replaceChildren(benefits.cloneNode(true));
+    document.querySelector("#takeover-benefits #water-benefits")?.removeAttribute("id");
+  }
+
   const takeover = initTakeover(
     {
       overlayEl: document.querySelector("#takeover-overlay")!,
@@ -253,6 +274,9 @@ async function boot() {
       snoozeHintEl: document.querySelector("#takeover-snooze-hint")!,
       turnOffRowEl: document.querySelector("#takeover-turn-off-row")!,
       turnOffBtn: document.querySelector("#takeover-turn-off")!,
+      boxKindEl: document.querySelector("#takeover-kind")!,
+      panelEl: document.querySelector("#takeover-panel")!,
+      todoPaneEl: document.querySelector(".todo-pane")!,
       // DEBUG — temporary, commented out. See the matching commented-out
       // fields/wiring in takeover.ts and the row in index.html.
       // debugSnoozeRowEl: document.querySelector("#takeover-debug-snooze-row")!,
@@ -275,23 +299,56 @@ async function boot() {
       // and only then calls confirm() to release/hide. Every other
       // multi-step async action in this file (onStartTimer, onPauseToggle,
       // onSettingsChanged below) reports its own failures the same way.
-      onTurnOffReminder: async (kind) => {
-        try {
-          if (kind === "pomodoro") settings.pomodoro.enabled = false;
-          else settings.reminders[kind].enabled = false;
-          await saveSettings(settings);
-          settingsPanel.refresh();
-          await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
-          const snapshot = (await getState()).reminders;
-          const reconciled = await applyReconcile(settings, snapshot);
-          lastSnapshot = reconciled ? (await getState()).reminders : snapshot;
-          renderTimerRow();
-        } catch (e) {
-          reportError("Turning off reminder", e);
-        }
-      },
+      onTurnOffReminder: (kind) => setReminderEnabled(kind, false),
     },
   );
+
+  function isReminderEnabled(kind: ReminderKind): boolean {
+    return kind === "pomodoro" ? settings.pomodoro.enabled : settings.reminders[kind].enabled;
+  }
+
+  /** How long a fresh Start runs for. Pomodoro always starts on focus. */
+  function startLengthMs(kind: ReminderKind): number {
+    return kind === "pomodoro" ? settings.pomodoro.focusMs : settings.reminders[kind].intervalMs;
+  }
+
+  async function resetPomodoroPhase() {
+    pomodoroState = { phase: "focus", completedBlocks: pomodoroState.completedBlocks };
+    await savePomodoroState(pomodoroState);
+    await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+  }
+
+  /** Re-reads Rust's state (timers and the global pause) and repaints the boxes. */
+  async function refreshTimerState() {
+    const state = await getState();
+    lastSnapshot = state.reminders;
+    if (state.pause !== pauseReason) {
+      pauseReason = state.pause;
+      homeView.setPause(pauseReason);
+    }
+    renderTimerRow();
+  }
+
+  /**
+   * The home page's On/Off switch and the takeover's "Turn off" both land
+   * here. Switching off also disarms it (applyReconcile); switching on
+   * doesn't start it — that's what Start is for.
+   */
+  async function setReminderEnabled(kind: ReminderKind, enabled: boolean) {
+    try {
+      if (kind === "pomodoro") settings.pomodoro.enabled = enabled;
+      else settings.reminders[kind].enabled = enabled;
+      await saveSettings(settings);
+      settingsPanel.refresh();
+      await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+      const snapshot = (await getState()).reminders;
+      const reconciled = await applyReconcile(settings, snapshot);
+      lastSnapshot = reconciled ? (await getState()).reminders : snapshot;
+      renderTimerRow();
+    } catch (e) {
+      reportError(enabled ? "Turning on reminder" : "Turning off reminder", e);
+    }
+  }
 
   const homeView = initHomeView(
     {
@@ -323,6 +380,7 @@ async function boot() {
       intervalSliderValueEl: document.querySelector("#hydration-interval-value")!,
       startTimerBtn: document.querySelector("#start-timer")!,
       pauseBtn: document.querySelector("#pause-toggle")!,
+      reminderToggleBtn: document.querySelector("#reminder-toggle")!,
     },
     {
       bottleOz: settings.water.bottleOz,
@@ -340,111 +398,45 @@ async function boot() {
           settingsPanel.refresh();
         })().catch((e) => reportError("Updating hydration interval", e));
       },
-      onStartTimer: (minutes) => {
+      onStart: (kind, minutes) => {
         void (async () => {
-          // Single two-state toggle. "Armed" means ANYTHING is running, not
-          // just hydration — otherwise switching hydration off would strand
-          // the button on "Start timer" forever while Pomodoro/eye break
-          // keep counting. Read authoritatively from getState() rather than
-          // the cached lastSnapshot, which can be up to one tick (≤1s) stale.
-          const current = await getState();
-          const anyArmed = current.reminders.some((r) => r.remainingMs !== null);
-
-          // Reset the Pomodoro phase on both paths — Reset must never leave
-          // it mid-break, and Start must always pick up a changed focus
-          // length rather than resuming whatever phase it last left off in.
-          pomodoroState = { phase: "focus", completedBlocks: pomodoroState.completedBlocks };
-          await savePomodoroState(pomodoroState);
-          await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
-
-          // Clear any pause on both paths — otherwise a reminder armed by
-          // Start would come up frozen if a stale "system" pause (from a
-          // restart) or a manual tray-pause was still in effect, silently
-          // contradicting the whole point of pressing Start. Reset clears
-          // it too, since it's meant to return to a genuinely clean slate.
-          if (pauseReason !== null) {
-            pauseReason = null;
-            homeView.setPause(null);
-            void setPause(null).catch((e) => reportError("Clearing pause", e));
-          }
-
-          if (anyArmed) {
-            // Reset: clear every kind unconditionally, including one that
-            // was disabled while still armed — Start only arms ENABLED
-            // kinds below, so a disabled-but-armed kind would otherwise
-            // never get cleared by this path.
-            for (const kind of REMINDER_KINDS) {
-              await setRemainingMs(kind, null);
-            }
-          } else {
-            // Start: arm only what's enabled, each at its own configured
-            // length. Hydration is not special-cased — with it switched
-            // off, Start must not hijack the hero by arming it anyway.
+          if (kind === "hydration") {
             settings.reminders.hydration.intervalMs = minutes * 60_000;
             await saveSettings(settings);
             settingsPanel.refresh();
-            if (settings.reminders.hydration.enabled) {
-              await setRemainingMs("hydration", settings.reminders.hydration.intervalMs);
-            }
-            if (settings.reminders.eyeBreak.enabled) {
-              await setRemainingMs("eyeBreak", settings.reminders.eyeBreak.intervalMs);
-            }
-            if (settings.reminders.standUp.enabled) {
-              await setRemainingMs("standUp", settings.reminders.standUp.intervalMs);
-            }
-            if (settings.pomodoro.enabled) {
-              await setRemainingMs("pomodoro", settings.pomodoro.focusMs);
-            }
           }
-
-          const finalState = await getState();
-          lastSnapshot = finalState.reminders;
-          // Reconcile against what Rust actually holds rather than trusting
-          // the optimistic local clear above — if that fire-and-forget
-          // setPause(null) silently failed, the button/hero must still end
-          // up matching reality instead of drifting out of sync forever.
-          if (finalState.pause !== pauseReason) {
-            pauseReason = finalState.pause;
-            homeView.setPause(pauseReason);
+          if (kind === "pomodoro") await resetPomodoroPhase();
+          // A leftover global pause (tray "Pause all", or a restart) would
+          // otherwise leave the freshly started box frozen.
+          if (pauseReason !== null) {
+            pauseReason = null;
+            homeView.setPause(null);
+            await setPause(null);
           }
-          renderTimerRow();
-        })().catch((e) => reportError("Starting/resetting timers", e));
+          await setRemainingMs(kind, startLengthMs(kind));
+          await refreshTimerState();
+        })().catch((e) => reportError("Starting timer", e));
       },
-      onPauseToggle: () => {
+      onReset: (kind) => {
         void (async () => {
-          // Always toggles to/from "manual" — clicking Pause is always the
-          // user asking for it, even if a "system" pause (sleep/restart) is
-          // what's currently in effect.
-          const next: PauseReason | null = pauseReason === null ? "manual" : null;
-          pauseReason = next;
-          homeView.setPause(next);
-          // Re-render immediately so the hero label swaps to "Paused"
-          // without waiting up to a second for the next tick — the pause
-          // button's own label already updates instantly via setPause above.
-          renderTimerRow();
-
-          try {
-            await setPause(next);
-          } catch (e) {
-            reportError("Toggling pause", e);
+          await setRemainingMs(kind, null);
+          if (kind === "pomodoro") await resetPomodoroPhase();
+          await refreshTimerState();
+        })().catch((e) => reportError("Resetting timer", e));
+      },
+      onPauseToggle: (kind, paused) => {
+        void (async () => {
+          if (pauseReason !== null) {
+            // A global pause is what's holding it; Resume lifts that.
+            await setPause(null);
+          } else {
+            await setReminderPaused(kind, !paused);
           }
-
-          // Confirm against Rust's actual state rather than trusting the
-          // optimistic local write above — a silent disagreement here (a
-          // failed IPC call, or a dead tick stream that would otherwise
-          // never correct it) is exactly what leaves the button and hero
-          // stuck lying about whether anything is actually paused.
-          try {
-            const confirmed = await getState();
-            if (confirmed.pause !== pauseReason) {
-              pauseReason = confirmed.pause;
-              homeView.setPause(pauseReason);
-              renderTimerRow();
-            }
-          } catch (e) {
-            reportError("Confirming pause state", e);
-          }
-        })();
+          await refreshTimerState();
+        })().catch((e) => reportError("Toggling pause", e));
+      },
+      onToggleEnabled: (kind) => {
+        void setReminderEnabled(kind, !isReminderEnabled(kind));
       },
     },
   );
@@ -452,11 +444,35 @@ async function boot() {
   // Test alert / Test notification live in Settings → Alerts & sound rather
   // than as options threaded through homeView — they're standalone debug
   // triggers, not part of the home page's own state.
-  document.querySelector<HTMLButtonElement>("#test-alert")!.addEventListener("click", () => {
-    // Always hydration — an unpredictable "whatever's next-due" target
-    // made this button confusing to use for its actual purpose.
-    void setRemainingMs("hydration", 5_000).catch((e) => reportError("Starting test alert", e));
-  });
+  // Settings → Test full-screen alert: one button per reminder. A test always
+  // comes up full screen (whatever that reminder's Attention grabber is set
+  // to), and a Pomodoro test doesn't move the real focus/break cycle on.
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("#test-alert-row [data-test-kind]")) {
+    const kind = btn.dataset["testKind"] as ReminderKind;
+    const phase = btn.dataset["testPhase"] as PomodoroPhase | undefined;
+    btn.addEventListener("click", () => {
+      void (async () => {
+        if (kind === "pomodoro" && phase === "break") {
+          // "Pomodoro break": straight into a break, shown on the home page.
+          pomodoroState = { phase: "break", completedBlocks: pomodoroState.completedBlocks };
+          await savePomodoroState(pomodoroState);
+          await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+          await setRemainingMs("pomodoro", settings.pomodoro.breakMs);
+          homeView.showBox("pomodoro");
+          await refreshTimerState();
+          return;
+        }
+        pendingTestAlerts.set(kind, phase);
+        // A test comes up full screen whatever the setting says.
+        await setReminderConfigs(
+          buildReminderConfigs(settings, pomodoroState).map((c) =>
+            c.kind === kind ? { ...c, alertStyle: "takeover" as const } : c,
+          ),
+        );
+        await setRemainingMs(kind, 5_000);
+      })().catch((e) => reportError("Starting test alert", e));
+    });
+  }
   document.querySelector<HTMLButtonElement>("#test-notification")!.addEventListener("click", () => {
     void (async () => {
       let granted = await isPermissionGranted();
@@ -735,6 +751,28 @@ async function boot() {
   await onReminderDue((payload) => {
     void (async () => {
       const kind = payload.kind;
+
+      if (pendingTestAlerts.has(kind)) {
+        const testPhase = pendingTestAlerts.get(kind);
+        pendingTestAlerts.delete(kind);
+        if (kind === "pomodoro" && testPhase) {
+          // Behaves exactly like that phase really ending — the box moves to
+          // the next phase and its countdown is waiting for the buttons — so
+          // picking a break really starts one. It just isn't counted as a
+          // finished focus block.
+          const advance = advancePomodoro(
+            { phase: testPhase, completedBlocks: pomodoroState.completedBlocks },
+            { focusMs: settings.pomodoro.focusMs, breakMs: settings.pomodoro.breakMs },
+          );
+          pomodoroState = { phase: advance.state.phase, completedBlocks: pomodoroState.completedBlocks };
+          await savePomodoroState(pomodoroState);
+          await setRemainingMs("pomodoro", advance.nextBudgetMs);
+        }
+        // Put the real alert styles back.
+        await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+        if (payload.alertStyle === "takeover") takeover.show(kind);
+        return;
+      }
 
       if (kind === "pomodoro") {
         const advance = advancePomodoro(pomodoroState, {

@@ -205,6 +205,10 @@ function parseReminder(
   return { enabled, intervalMs, alertStyle };
 }
 
+function notifyOnly(reminder: ReminderSettings | undefined): ReminderSettings | undefined {
+  return reminder && { ...reminder, alertStyle: "notify" };
+}
+
 function parsePomodoro(obj: Record<string, unknown>, issues: string[]): PomodoroSettings | undefined {
   const raw = child(obj, "", "pomodoro", issues);
   if (!raw) return undefined;
@@ -278,8 +282,10 @@ export function parseSettings(input: unknown): ParseSettingsResult {
 
   const remindersRaw = child(obj, "", "reminders", issues);
   const hydration = remindersRaw ? parseReminder(remindersRaw, "reminders", "hydration", issues) : undefined;
-  const eyeBreak = remindersRaw ? parseReminder(remindersRaw, "reminders", "eyeBreak", issues) : undefined;
-  const standUp = remindersRaw ? parseReminder(remindersRaw, "reminders", "standUp", issues) : undefined;
+  // Eye break and stand up only ever notify (they have no full-screen alert),
+  // whatever an older settings file says.
+  const eyeBreak = notifyOnly(remindersRaw ? parseReminder(remindersRaw, "reminders", "eyeBreak", issues) : undefined);
+  const standUp = notifyOnly(remindersRaw ? parseReminder(remindersRaw, "reminders", "standUp", issues) : undefined);
 
   const pomodoro = parsePomodoro(obj, issues);
   const water = parseWater(obj, issues);

@@ -67,7 +67,20 @@ function buildElements(): TakeoverElements {
     // TakeoverElements' matching fields; un-comment together.
     // debugSnoozeRowEl: document.createElement("div"),
     // debugSnoozeBtn: document.createElement("button"),
+    boxKindEl: document.createElement("p"),
+    panelEl: buildPanel(),
   };
+}
+
+function buildPanel(): HTMLElement {
+  const panel = document.createElement("div");
+  for (const kind of ["hydration", "pomodoro", "eyeBreak", "standUp"]) {
+    const pane = document.createElement("section");
+    pane.className = "takeover-pane";
+    pane.dataset["kind"] = kind;
+    panel.append(pane);
+  }
+  return panel;
 }
 
 /**
@@ -125,6 +138,62 @@ afterEach(async () => {
   for (const el of mounted) el.confirmBtn.click();
   await new Promise((resolve) => setTimeout(resolve, 0));
   mounted.length = 0;
+});
+
+describe("initTakeover — home-style layout", () => {
+  const visiblePane = (el: TakeoverElements) =>
+    Array.from(el.panelEl!.querySelectorAll<HTMLElement>(".takeover-pane"))
+      .filter((p) => !p.hidden)
+      .map((p) => p.dataset["kind"]);
+
+  it("takes each reminder's colour, name and right-hand pane", () => {
+    const { el, takeover } = fixture();
+    takeover.show("eyeBreak");
+    expect(el.overlayEl.dataset["accent"]).toBe("eye");
+    expect(el.boxKindEl!.textContent).toBe("Eye break");
+    expect(visiblePane(el)).toEqual(["eyeBreak"]);
+  });
+
+  it("a Pomodoro break ending is maroon; a focus session ending is red", () => {
+    const { el, takeover, callbacks } = fixture();
+    takeover.show("pomodoro");
+    expect(el.overlayEl.dataset["accent"]).toBe("pomodoro-break");
+    expect(el.boxKindEl!.textContent).toBe("Pomodoro · Break");
+    el.confirmBtn.click();
+    vi.mocked(callbacks.getPomodoroPhaseJustEnded).mockReturnValue("focus");
+    takeover.show("pomodoro");
+    expect(el.overlayEl.dataset["accent"]).toBe("pomodoro");
+  });
+
+  it("borrows the live to-do list for a Pomodoro takeover and puts it back on dismiss", async () => {
+    const { el, takeover } = fixture();
+    const home = document.createElement("div");
+    const todoPane = document.createElement("section");
+    todoPane.hidden = true;
+    home.append(todoPane, document.createElement("p"));
+    el.todoPaneEl = todoPane;
+
+    takeover.show("pomodoro");
+    const host = el.panelEl!.querySelector('[data-kind="pomodoro"]')!;
+    expect(todoPane.parentElement).toBe(host);
+    expect(todoPane.hidden).toBe(false);
+
+    el.confirmBtn.click();
+    await vi.waitFor(() => expect(todoPane.parentElement).toBe(home));
+    expect(home.firstElementChild).toBe(todoPane);
+    expect(todoPane.hidden).toBe(true);
+  });
+
+  it("Escape while editing a task doesn't snooze", () => {
+    const { el, takeover } = fixture();
+    takeover.show("pomodoro");
+    const input = document.createElement("input");
+    el.panelEl!.append(input);
+    document.body.append(el.panelEl!);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(el.overlayEl.hidden).toBe(false);
+    el.panelEl!.remove();
+  });
 });
 
 describe("initTakeover — dismissing", () => {

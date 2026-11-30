@@ -116,7 +116,10 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
       };
       input.addEventListener("keydown", (event) => {
         if (event.key === "Enter") finish(true);
-        if (event.key === "Escape") finish(false);
+        if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        }
       });
       input.addEventListener("blur", () => finish(true));
       textEl = input;
@@ -256,7 +259,10 @@ export function initTodoList(el: TodoListElements, options: TodoListOptions): To
     if (!el.dueMenuEl.hidden) closeMenu();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !el.dueMenuEl.hidden) closeMenu();
+    if (event.key === "Escape" && !el.dueMenuEl.hidden) {
+      event.preventDefault();
+      closeMenu();
+    }
   });
 
   closeMenu();

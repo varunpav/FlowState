@@ -8,6 +8,8 @@ export interface HeroModel {
   state: HydrationHeroState;
   /** Only ever non-null when `state === "running"`. */
   remainingMs: number | null;
+  /** Held by its own Pause button (not the global pause). */
+  paused?: boolean;
 }
 
 /** One row entry for a non-hydration timer shown under the hero. */
@@ -18,6 +20,8 @@ export interface TimerRowEntry {
   /** Live remaining time while running; the configured length as a preview while idle. */
   displayMs: number;
   running: boolean;
+  /** Held by its own Pause button (not the global pause). */
+  paused?: boolean;
   /** Only set for Pomodoro — lets the home page tint a break differently from focus. */
   phase?: PomodoroPhase;
 }
@@ -31,6 +35,7 @@ export interface TimerRowModel {
 export interface ReminderRemaining {
   kind: ReminderKind;
   remainingMs: number | null;
+  paused?: boolean;
 }
 
 function isKindEnabled(settings: Settings, kind: Exclude<ReminderKind, "hydration">): boolean {
@@ -59,13 +64,16 @@ export function timerRowModel(
   snapshot: readonly ReminderRemaining[],
 ): TimerRowModel {
   const remainingOf = (kind: ReminderKind) => snapshot.find((r) => r.kind === kind)?.remainingMs ?? null;
+  // Only present when true, so an unpaused entry reads exactly as before.
+  const pausedOf = (kind: ReminderKind): { paused?: true } =>
+    snapshot.find((r) => r.kind === kind && r.remainingMs !== null)?.paused === true ? { paused: true } : {};
 
   const hydrationRemaining = remainingOf("hydration");
   const hero: HeroModel = !settings.reminders.hydration.enabled
     ? { state: "off", remainingMs: null }
     : hydrationRemaining === null
       ? { state: "idle", remainingMs: null }
-      : { state: "running", remainingMs: hydrationRemaining };
+      : { state: "running", remainingMs: hydrationRemaining, ...pausedOf("hydration") };
 
   const secondary: TimerRowEntry[] = REMINDER_KINDS.filter(
     (k): k is Exclude<ReminderKind, "hydration"> => k !== "hydration",
@@ -78,11 +86,11 @@ export function timerRowModel(
       if (kind === "pomodoro") {
         const phase: PomodoroPhase = running ? pomodoroState.phase : "focus";
         const displayMs = remainingMs !== null ? remainingMs : settings.pomodoro.focusMs;
-        return { kind, label: pomodoroLabel(phase), displayMs, running, phase };
+        return { kind, label: pomodoroLabel(phase), displayMs, running, ...pausedOf(kind), phase };
       }
 
       const displayMs = remainingMs !== null ? remainingMs : settings.reminders[kind].intervalMs;
-      return { kind, label: REMINDER_LABELS[kind], displayMs, running };
+      return { kind, label: REMINDER_LABELS[kind], displayMs, running, ...pausedOf(kind) };
     });
 
   return { hero, secondary };

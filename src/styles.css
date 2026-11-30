@@ -236,10 +236,6 @@ body {
   margin: 0 0 0.25em 0;
 }
 
-.brand img {
-  width: 2em;
-  height: 2em;
-}
 
 h1 {
   text-align: center;
@@ -264,6 +260,16 @@ h1 {
 
 .row[hidden] {
   display: none;
+}
+
+#test-alert-row {
+  flex-wrap: wrap;
+}
+
+.settings-test-label {
+  margin: 0.6em 0 0;
+  font-size: 0.85em;
+  color: var(--ink-soft);
 }
 
 .settings-test-row button {
@@ -1176,42 +1182,204 @@ h1 {
   opacity: 0.85;
 }
 
+/* A reminder that's due, laid out like the home page: the reminder's coloured
+   box and its actions on the left, what to do about it on the right, all on
+   the reminder's tint. */
 .takeover-overlay {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: flex;
+  background-color: var(--accent-page);
+  overflow-y: auto;
+}
+
+.takeover-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto 1fr;
+  gap: 1em;
+  width: 100%;
+  max-width: 100rem;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 1.1em 1.4em 1.4em;
+  box-sizing: border-box;
+  font-size: clamp(1rem, min(1.4vw, 2.1vh), 1.3rem);
+}
+
+.takeover-brand {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 0;
+}
+
+.takeover-brand .wordmark {
+  font-size: 1.6em;
+}
+
+.takeover-column {
+  container-type: inline-size;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+
+/* The big box, in the reminder's colour (same gradients as the home boxes). */
+.takeover-box {
+  flex: 1;
+  min-height: 14em;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--tan-bg);
+  gap: 0.6em;
+  padding: 2em 1.5em;
+  border-radius: 22px;
+  border: 1px solid #17506c;
+  background: linear-gradient(160deg, #3f98bd 0%, #1d5f80 100%);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  color: #f3fbff;
+}
+
+.takeover-overlay[data-accent="pomodoro"] .takeover-box {
+  background: linear-gradient(160deg, #ea6a5e 0%, #b3362b 100%);
+  border-color: #9c2c22;
+  color: #fff4f0;
+}
+
+.takeover-overlay[data-accent="pomodoro-break"] .takeover-box {
+  background: linear-gradient(160deg, #a3394f 0%, #5e1626 100%);
+  border-color: #4e111f;
+  color: #fff4f6;
+}
+
+.takeover-kind {
+  margin: 0;
+  font-size: 1.15em;
+  opacity: 0.85;
+}
+
+/* The actions sit under the box like the home page's buttons. */
+.takeover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+
+.takeover-actions .row {
+  width: 100%;
+}
+
+.takeover-actions .row button {
+  flex: 1;
+  min-height: 3.1em;
+  border-radius: var(--radius);
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.takeover-actions .takeover-confirm {
+  background-color: var(--accent-solid);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.takeover-actions .takeover-confirm:hover {
+  background-color: var(--accent);
+}
+
+.takeover-actions .takeover-snooze {
+  background-color: var(--accent-panel);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.takeover-actions .ghost-btn {
+  color: var(--accent);
+  min-height: 2.4em;
+}
+
+.takeover-actions .takeover-hint {
+  text-align: center;
+}
+
+.takeover-side .takeover-panel {
+  flex: 1;
+  min-height: 0;
+  background-color: var(--accent-panel);
+  border-color: var(--accent-line);
+}
+
+.takeover-panel .home-panel-title {
+  color: var(--accent);
+}
+
+.takeover-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  flex: 1;
+  min-height: 0;
+  text-align: left;
+}
+
+.takeover-pane[hidden] {
+  display: none;
+}
+
+.takeover-pane-hint {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+/* Why it matters, under the water buttons. */
+.takeover-benefits {
+  margin-top: 0.4em;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.takeover-benefits .info-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.takeover-benefits .info-group-title {
+  color: var(--accent);
+}
+
+.takeover-benefits .settings-icon {
+  color: var(--accent);
+}
+
+/* The borrowed to-do pane fills the takeover's panel. */
+.takeover-pane[data-kind="pomodoro"] > .todo-pane {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 720px) {
+  .takeover-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
 }
 
 .takeover-overlay[hidden] {
   display: none;
 }
 
-.takeover-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6em;
-  text-align: center;
-  background: var(--tan-surface);
-  border: 1px solid var(--tan-border);
-  border-radius: 16px;
-  padding: 3em 3.5em;
-  box-shadow: var(--shadow-lg);
-}
-
-.takeover-logo {
-  width: 3.5em;
-  height: 3.5em;
-}
-
 .takeover-title {
   margin: 0;
-  font-size: 1.8em;
-  color: var(--blue-dark);
+  font-size: min(3em, 9cqi);
+  line-height: 1.15;
+  color: inherit;
 }
 
 .takeover-confirm {
@@ -1225,19 +1393,7 @@ h1 {
   background-color: var(--blue-dark);
 }
 
-/* .takeover-card sets align-items: center (not the default stretch), so a
-   row inside it shrink-wraps to its own content instead of spanning the
-   card — meaning `flex: 1` on this row's buttons had no real free space to
-   split evenly, and nothing stopped the longer "Short break · N min" /
-   "Long break · N min" labels from wrapping onto a second line unevenly.
-   A fixed width (not a percentage — the card has no definite width of its
-   own to resolve one against) gives the row real room, so the two buttons
-   come out genuinely equal-width, and nowrap keeps each label on one line
-   regardless of exactly which minute values are configured. */
-#takeover-break-choice-row {
-  width: 28em;
-}
-
+/* Both break lengths on one line each, equal widths. */
 #takeover-break-choice-row button {
   flex: 1;
   white-space: nowrap;
@@ -1815,7 +1971,8 @@ input:focus-visible {
    view. The variables live on <body> (homeView sets body[data-accent]) so the
    sidebar, which sits outside the home view, follows the same colour. */
 body,
-.home-layout {
+.home-layout,
+.takeover-overlay {
   --accent: var(--blue-dark);
   --accent-solid: var(--blue);
   --accent-soft: #e8f2f6;
@@ -1830,7 +1987,8 @@ body,
 }
 
 body[data-accent="pomodoro"],
-.home-layout[data-accent="pomodoro"] {
+.home-layout[data-accent="pomodoro"],
+.takeover-overlay[data-accent="pomodoro"] {
   --accent-solid: #d9483b;
   --accent: #b3362b;
   --accent-soft: #fbe3df;
@@ -1840,7 +1998,8 @@ body[data-accent="pomodoro"],
 }
 
 body[data-accent="pomodoro-break"],
-.home-layout[data-accent="pomodoro-break"] {
+.home-layout[data-accent="pomodoro-break"],
+.takeover-overlay[data-accent="pomodoro-break"] {
   --accent-solid: #8a2238;
   --accent: #6e1a2c;
   --accent-soft: #f3dde2;
@@ -1850,7 +2009,8 @@ body[data-accent="pomodoro-break"],
 }
 
 body[data-accent="eye"],
-.home-layout[data-accent="eye"] {
+.home-layout[data-accent="eye"],
+.takeover-overlay[data-accent="eye"] {
   --accent: #9a6a06;
   --accent-solid: #c99a17;
   --accent-soft: #fbefc8;
@@ -1860,7 +2020,8 @@ body[data-accent="eye"],
 }
 
 body[data-accent="stand"],
-.home-layout[data-accent="stand"] {
+.home-layout[data-accent="stand"],
+.takeover-overlay[data-accent="stand"] {
   --accent: #23704a;
   --accent-solid: #2f9461;
   --accent-soft: #dcf0e4;
@@ -1900,6 +2061,22 @@ body[data-accent="stand"],
 
 .home-layout .home-controls .pause-btn:not(.pause-btn-active):not(:disabled) {
   color: var(--accent);
+}
+
+/* The selected box's Active/Inactive button (in Pause's place while it
+   isn't counting). Active reads in the box's colour; Inactive is greyed. */
+.home-controls .reminder-toggle[hidden],
+.home-controls .pause-btn[hidden] {
+  display: none;
+}
+
+.home-layout .home-controls .reminder-toggle[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.home-layout .home-controls .reminder-toggle[aria-pressed="false"] {
+  color: var(--ink-soft);
 }
 
 /* Pause (when it's holding the timer as Resume) in the box's colour. */

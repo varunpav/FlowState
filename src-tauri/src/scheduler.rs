@@ -129,6 +129,10 @@ pub struct Reminder {
     pub remaining_ms: Option<i64>,
     pub alert_style: AlertStyle,
     pub pause_when_idle: bool,
+    /// This one reminder is on hold (its own Pause button on the home page).
+    /// Independent of the global `SchedulerInner.pause`; a fresh budget from
+    /// `set_remaining` clears it.
+    pub paused: bool,
 }
 
 impl Reminder {
@@ -138,6 +142,7 @@ impl Reminder {
             remaining_ms: None,
             alert_style: kind.default_alert_style(),
             pause_when_idle: true,
+            paused: false,
         }
     }
 }
@@ -194,6 +199,17 @@ pub struct SchedulerState {
 pub struct ReminderSnapshot {
     pub kind: ReminderKind,
     pub remaining_ms: Option<i64>,
+    pub paused: bool,
+}
+
+impl ReminderSnapshot {
+    pub fn of(r: &Reminder) -> Self {
+        Self {
+            kind: r.kind,
+            remaining_ms: r.remaining_ms,
+            paused: r.paused,
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -324,8 +340,17 @@ pub fn set_remaining(state: &SchedulerState, kind: ReminderKind, ms: Option<i64>
     let mut guard = lock_recover(&state.inner);
     if let Some(r) = guard.reminders.iter_mut().find(|r| r.kind == kind) {
         r.remaining_ms = ms;
+        r.paused = false;
     }
     guard.last_tick_ms = now_ms();
+}
+
+/// Holds (or releases) one reminder's countdown without touching the others.
+pub fn set_reminder_paused(state: &SchedulerState, kind: ReminderKind, paused: bool) {
+    let mut guard = lock_recover(&state.inner);
+    if let Some(r) = guard.reminders.iter_mut().find(|r| r.kind == kind) {
+        r.paused = paused;
+    }
 }
 
 /// Doesn't touch `last_tick_ms` — the ticker updates it unconditionally on
@@ -401,7 +426,7 @@ pub fn advance_tick(inner: &mut SchedulerInner, now: i64, idle: u64) -> TickResu
         for i in 0..inner.reminders.len() {
             let r = inner.reminders[i];
             let paused_for_idle = r.pause_when_idle && is_paused(idle, inner.pause_threshold_seconds);
-            let running = !paused_for_idle;
+            let running = !r.paused && !paused_for_idle;
             match step_reminder(r.remaining_ms, elapsed, running) {
                 StepOutcome::Unchanged => {}
                 StepOutcome::Ticked(v) => inner.reminders[i].remaining_ms = Some(v),
@@ -463,10 +488,7 @@ fn tick_payload(reminders: &[Reminder; 4], active: Option<ReminderKind>, pause: 
         idle_seconds: idle,
         reminders: reminders
             .iter()
-            .map(|r| ReminderSnapshot {
-                kind: r.kind,
-                remaining_ms: r.remaining_ms,
-            })
+            .map(ReminderSnapshot::of)
             .collect(),
         active_kind: active,
         pause,
@@ -639,6 +661,29 @@ mod tests {
             guard.reminders.iter().find(|r| r.kind == ReminderKind::Pomodoro).unwrap().remaining_ms,
             None
         );
+    }
+
+    #[test]
+    fn a_paused_reminder_holds_while_the_others_count_down() {
+        let mut inner = inner_with(|inner| {
+            reminder_mut(inner, ReminderKind::Hydration).remaining_ms = Some(10_000);
+            let eye = reminder_mut(inner, ReminderKind::EyeBreak);
+            eye.remaining_ms = Some(10_000);
+            eye.paused = true;
+            inner.last_tick_ms = 0;
+        });
+        advance_tick(&mut inner, 1_000, 0);
+        assert_eq!(reminder_mut(&mut inner, ReminderKind::Hydration).remaining_ms, Some(9_000));
+        assert_eq!(reminder_mut(&mut inner, ReminderKind::EyeBreak).remaining_ms, Some(10_000));
+    }
+
+    #[test]
+    fn a_fresh_budget_clears_a_reminders_pause() {
+        let state = SchedulerState::default();
+        set_reminder_paused(&state, ReminderKind::StandUp, true);
+        assert!(state.inner.lock().unwrap().reminders.iter().any(|r| r.paused));
+        set_remaining(&state, ReminderKind::StandUp, Some(5_000));
+        assert!(!state.inner.lock().unwrap().reminders.iter().any(|r| r.paused));
     }
 
     #[test]

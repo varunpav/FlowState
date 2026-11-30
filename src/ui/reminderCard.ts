@@ -128,13 +128,18 @@ export interface ReminderCardHandle {
   bodyEl: HTMLElement;
 }
 
-/** One accordion card for hydration/eyeBreak/standUp: enable, interval, attention-grabber style. */
+/**
+ * One accordion card for hydration/eyeBreak/standUp: enable, interval, and
+ * (hydration only) the attention-grabber style. Eye break and stand up only
+ * ever notify, so their cards have no style choice.
+ */
 export function mountReminderCard(
   container: HTMLElement,
   kind: ReminderKind,
   initial: ReminderSettings,
   onChange?: () => void,
 ): ReminderCardHandle {
+  const styleChoice = kind === "hydration";
   const details = document.createElement("details");
   details.className = "settings-card";
   details.open = initial.enabled;
@@ -159,7 +164,8 @@ export function mountReminderCard(
   const segmented = buildSegmented(ALERT_STYLES, initial.alertStyle, ALERT_STYLE_LABELS, onChange);
   alertLabel.append(segmented.el);
 
-  body.append(interval.el, alertLabel);
+  body.append(interval.el);
+  if (styleChoice) body.append(alertLabel);
   details.append(summary, body);
   container.append(details);
 
@@ -173,7 +179,7 @@ export function mountReminderCard(
       return {
         enabled: enableSwitch.get(),
         intervalMs: Number(interval.input.value) * 60_000,
-        alertStyle: segmented.get(),
+        alertStyle: styleChoice ? segmented.get() : "notify",
       };
     },
     setValue(value: ReminderSettings) {

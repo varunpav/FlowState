@@ -2,7 +2,7 @@ import type { ChimeHandle } from "../audio/chime";
 import { cvPrompt, waterEntryUnlocked, type CvStatus } from "../core/cvGate";
 import { applySnooze, resetSnoozeState, type SnoozeState } from "../core/snooze";
 import type { PomodoroPhase } from "../core/pomodoro";
-import type { ReminderKind } from "../core/reminders";
+import { REMINDER_LABELS, type ReminderKind } from "../core/reminders";
 import type { Settings } from "../core/settings";
 import { takeoverCopyFor } from "../core/takeoverCopy";
 import { shouldOfferTurnOff } from "../core/turnOffPolicy";
@@ -11,6 +11,7 @@ import { releaseTakeover, setRemainingMs } from "../ipc";
 import { mountWaterEntry, type WaterEntryHandle } from "./waterEntry";
 
 const CV_STARTUP_TIMEOUT_MS = 8_000;
+
 
 export interface TakeoverElements {
   overlayEl: HTMLElement;
@@ -39,6 +40,16 @@ export interface TakeoverElements {
   // below in this file, and the row in index.html.
   // debugSnoozeRowEl: HTMLElement;
   // debugSnoozeBtn: HTMLButtonElement;
+  /** The small reminder name above the title, inside the coloured box. */
+  boxKindEl?: HTMLElement;
+  /** The right-hand panel; its `.takeover-pane[data-kind]` children follow the reminder. */
+  panelEl?: HTMLElement;
+  /**
+   * The home page's to-do pane. A Pomodoro takeover moves this very element
+   * into its right panel (and puts it back on dismiss), so the list is fully
+   * editable there and there's only ever one copy of it.
+   */
+  todoPaneEl?: HTMLElement;
 }
 
 export interface Takeover {
@@ -71,6 +82,20 @@ export interface TakeoverCallbacks {
    * matters).
    */
   onTurnOffReminder: (kind: ReminderKind) => Promise<void>;
+}
+
+/** The page colour for a takeover — the same accents the home page uses. */
+export function takeoverAccent(kind: ReminderKind, phaseJustEnded?: PomodoroPhase): string {
+  switch (kind) {
+    case "hydration":
+      return "hydration";
+    case "pomodoro":
+      return phaseJustEnded === "break" ? "pomodoro-break" : "pomodoro";
+    case "eyeBreak":
+      return "eye";
+    case "standUp":
+      return "stand";
+  }
 }
 
 /**
@@ -128,7 +153,11 @@ export function initTakeover(
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape" && !el.snoozeBtn.disabled) {
+    // Escape that cancelled something on the page (a to-do edit, the date
+    // menu) or was typed in a field isn't a request to snooze.
+    const target = event.target as HTMLElement | null;
+    const inField = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
+    if (event.key === "Escape" && !event.defaultPrevented && !inField && !el.snoozeBtn.disabled) {
       event.preventDefault();
       el.snoozeBtn.click();
     }
@@ -219,6 +248,7 @@ export function initTakeover(
   function hide() {
     chime.stop();
     el.overlayEl.hidden = true;
+    returnTodoPane();
     activeKind = null;
     stopCv();
     setCvStatus("off");
@@ -317,6 +347,42 @@ export function initTakeover(
   el.shortBreakBtn.addEventListener("click", () => takeBreak(settings.pomodoro.breakMs));
   el.longBreakBtn.addEventListener("click", () => takeBreak(settings.pomodoro.longBreakMs));
 
+  /** The home-style frame around the takeover: colour, box label, and which right pane shows. */
+  function paintLayout(kind: ReminderKind, phaseJustEnded: PomodoroPhase | undefined) {
+    el.overlayEl.dataset["accent"] = takeoverAccent(kind, phaseJustEnded);
+    if (el.boxKindEl) {
+      el.boxKindEl.textContent =
+        kind === "pomodoro" ? (phaseJustEnded === "break" ? "Pomodoro · Break" : "Pomodoro") : REMINDER_LABELS[kind];
+    }
+    if (el.panelEl) {
+      for (const pane of el.panelEl.querySelectorAll<HTMLElement>(".takeover-pane")) {
+        pane.hidden = pane.dataset["kind"] !== kind;
+      }
+    }
+    if (kind === "pomodoro") borrowTodoPane();
+    else returnTodoPane();
+  }
+
+  /** Where the to-do pane lives on the home page, while it's on loan to a takeover. */
+  let todoHome: { parent: Node; next: Node | null; hidden: boolean } | null = null;
+
+  function borrowTodoPane() {
+    const pane = el.todoPaneEl;
+    const host = el.panelEl?.querySelector<HTMLElement>('.takeover-pane[data-kind="pomodoro"]');
+    if (!pane || !host || todoHome || !pane.parentNode) return;
+    todoHome = { parent: pane.parentNode, next: pane.nextSibling, hidden: pane.hidden };
+    pane.hidden = false;
+    host.append(pane);
+  }
+
+  function returnTodoPane() {
+    const pane = el.todoPaneEl;
+    if (!pane || !todoHome) return;
+    todoHome.parent.insertBefore(pane, todoHome.next);
+    pane.hidden = todoHome.hidden;
+    todoHome = null;
+  }
+
   return {
     show(kind: ReminderKind) {
       activeKind = kind;
@@ -331,6 +397,7 @@ export function initTakeover(
       const phaseJustEnded = kind === "pomodoro" ? callbacks.getPomodoroPhaseJustEnded() : undefined;
       const copy = takeoverCopyFor(kind, phaseJustEnded);
       el.titleEl.textContent = copy.title;
+      paintLayout(kind, phaseJustEnded);
 
       // Only a focus session ending offers a break-length choice — a break
       // ending goes back to a single focus session, nothing to choose.

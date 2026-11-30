@@ -62,6 +62,16 @@ describe("timerRowModel — secondary row", () => {
     expect(model.secondary).toEqual([{ kind: "standUp", label: "Stand up", displayMs: 12_345, running: true }]);
   });
 
+  it("carries a reminder's own pause, only while it's armed", () => {
+    const s = settings((x) => {
+      x.reminders.standUp.enabled = true;
+    });
+    const held = timerRowModel(s, FOCUS, [{ kind: "standUp", remainingMs: 12_345, paused: true }]);
+    expect(held.secondary[0]?.paused).toBe(true);
+    const unarmed = timerRowModel(s, FOCUS, [{ kind: "standUp", remainingMs: null, paused: true }]);
+    expect(unarmed.secondary[0]?.paused).toBeUndefined();
+  });
+
   it("keeps REMINDER_KINDS order (pomodoro, eyeBreak, standUp) regardless of enable order", () => {
     const s = settings((x) => {
       x.reminders.standUp.enabled = true;

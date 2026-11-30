@@ -53,7 +53,16 @@ function buildElements(): HomeViewElements {
     intervalSliderValueEl: document.createElement("span"),
     startTimerBtn: document.createElement("button"),
     pauseBtn: document.createElement("button"),
+    reminderToggleBtn: toggleButton(),
   };
+}
+
+function toggleButton(): HTMLButtonElement {
+  const btn = document.createElement("button");
+  const text = document.createElement("span");
+  text.className = "reminder-toggle-text";
+  btn.append(text);
+  return btn;
 }
 
 function fixture() {
@@ -62,8 +71,10 @@ function fixture() {
     bottleOz: 24,
     onWaterLogged: vi.fn(),
     onIntervalChanged: vi.fn(),
-    onStartTimer: vi.fn(),
+    onStart: vi.fn(),
+    onReset: vi.fn(),
     onPauseToggle: vi.fn(),
+    onToggleEnabled: vi.fn(),
   };
   const view = initHomeView(el, options);
   return { el, options, view };
@@ -119,12 +130,14 @@ describe("renderTimers — hero states", () => {
 
   it("clicking Pause toggles the button label and the paused CSS class", () => {
     const { el, view } = fixture();
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
     view.setPause(null);
     expect(el.pauseBtn.textContent).toBe("Pause");
     expect(el.pauseBtn.classList.contains("pause-btn-active")).toBe(false);
     view.setPause("manual");
     expect(el.pauseBtn.textContent).toBe("Resume");
     expect(el.pauseBtn.classList.contains("pause-btn-active")).toBe(true);
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
     expect(el.heroEl.classList.contains("hero-paused")).toBe(true);
   });
 });
@@ -160,67 +173,76 @@ describe("renderTimers — eye break and stand up boxes", () => {
   });
 });
 
-describe("renderTimers — Start/Reset button", () => {
-  it("reads 'Start timer' and is disabled when nothing is enabled", () => {
+describe("per-box buttons", () => {
+  const eyeIdle = { kind: "eyeBreak", label: "Eye break", displayMs: 1_200_000, running: false } as const;
+  const eyeRunning = { kind: "eyeBreak", label: "Eye break", displayMs: 42_000, running: true } as const;
+  const showEye = (el: HomeViewElements) => (el.heroDotsEl.children[2] as HTMLButtonElement).click();
+  const toggleText = (el: HomeViewElements) => el.reminderToggleBtn.querySelector(".reminder-toggle-text")?.textContent;
+
+  it("off: a greyed-out Start and the button reading Inactive", () => {
     const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "off", remainingMs: null }, secondary: [] }));
-    expect(el.startTimerBtn.textContent).toBe("Start timer");
+    view.renderTimers(model({ hero: { state: "off", remainingMs: null } }));
+    expect(el.startTimerBtn.textContent).toBe("Start");
     expect(el.startTimerBtn.disabled).toBe(true);
-  });
-
-  it("reads 'Start timer' and is enabled when idle but something is enabled", () => {
-    const { el, view } = fixture();
-    view.renderTimers(
-      model({
-        hero: { state: "off", remainingMs: null },
-        secondary: [{ kind: "eyeBreak", label: "Eye break", displayMs: 1_200_000, running: false }],
-      }),
-    );
-    expect(el.startTimerBtn.textContent).toBe("Start timer");
-    expect(el.startTimerBtn.disabled).toBe(false);
-  });
-
-  it("reads 'Reset timer' when hydration itself is running", () => {
-    const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "running", remainingMs: 1_000 } }));
-    expect(el.startTimerBtn.textContent).toBe("Reset timer");
-    expect(el.startTimerBtn.disabled).toBe(false);
-  });
-
-  it("reads 'Reset timer' when hydration is off but a secondary reminder is running", () => {
-    const { el, view } = fixture();
-    view.renderTimers(
-      model({
-        hero: { state: "off", remainingMs: null },
-        secondary: [{ kind: "pomodoro", label: "Pomodoro · Focus", displayMs: 1_000, running: true }],
-      }),
-    );
-    expect(el.startTimerBtn.textContent).toBe("Reset timer");
-  });
-});
-
-describe("renderTimers — Pause button visibility", () => {
-  it("hides Pause when nothing is armed", () => {
-    const { el, view } = fixture();
-    view.renderTimers(model({ hero: { state: "idle", remainingMs: null }, secondary: [] }));
     expect(el.pauseBtn.hidden).toBe(true);
+    expect(el.reminderToggleBtn.hidden).toBe(false);
+    expect(toggleText(el)).toBe("Inactive");
   });
 
-  it("shows Pause once hydration is armed", () => {
+  it("on but not started: Start and the button reading Active", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ hero: { state: "idle", remainingMs: null } }));
+    expect(el.startTimerBtn.textContent).toBe("Start");
+    expect(el.startTimerBtn.disabled).toBe(false);
+    expect(toggleText(el)).toBe("Active");
+    expect(el.reminderToggleBtn.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("counting: Reset and Pause, with the switch hidden", () => {
     const { el, view } = fixture();
     view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 } }));
+    expect(el.startTimerBtn.textContent).toBe("Reset");
     expect(el.pauseBtn.hidden).toBe(false);
+    expect(el.pauseBtn.textContent).toBe("Pause");
+    expect(el.reminderToggleBtn.hidden).toBe(true);
   });
 
-  it("shows Pause when only a secondary reminder is armed, even with hydration off", () => {
+  it("follows the box in view, not whatever else is running", () => {
+    const { el, view } = fixture();
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 }, secondary: [eyeIdle] }));
+    showEye(el);
+    expect(el.startTimerBtn.textContent).toBe("Start");
+    expect(el.reminderToggleBtn.hidden).toBe(false);
+  });
+
+  it("acts on the selected box's reminder only", () => {
+    const { el, view, options } = fixture();
+    view.renderTimers(model({ hero: { state: "running", remainingMs: 90_000 }, secondary: [eyeIdle] }));
+    el.startTimerBtn.click();
+    expect(options.onReset).toHaveBeenCalledWith("hydration");
+    el.pauseBtn.click();
+    expect(options.onPauseToggle).toHaveBeenCalledWith("hydration", false);
+    showEye(el);
+    el.startTimerBtn.click();
+    expect(options.onStart).toHaveBeenCalledWith("eyeBreak", expect.any(Number));
+    el.reminderToggleBtn.click();
+    expect(options.onToggleEnabled).toHaveBeenCalledWith("eyeBreak");
+  });
+
+  it("a box's own pause marks only that box", () => {
     const { el, view } = fixture();
     view.renderTimers(
       model({
-        hero: { state: "off", remainingMs: null },
-        secondary: [{ kind: "eyeBreak", label: "Eye break", displayMs: 1_000, running: true }],
+        hero: { state: "running", remainingMs: 90_000 },
+        secondary: [{ ...eyeRunning, paused: true }],
       }),
     );
-    expect(el.pauseBtn.hidden).toBe(false);
+    expect(el.eyeHeroLabelEl.textContent).toBe("Paused");
+    expect(el.eyeHeroEl.classList.contains("hero-paused")).toBe(true);
+    expect(el.heroEl.classList.contains("hero-paused")).toBe(false);
+    expect(el.pauseBtn.textContent).toBe("Pause");
+    showEye(el);
+    expect(el.pauseBtn.textContent).toBe("Resume");
   });
 });
 

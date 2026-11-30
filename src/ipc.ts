@@ -5,6 +5,8 @@ import type { AlertStyle, ReminderKind } from "./core/reminders";
 export interface ReminderSnapshot {
   kind: ReminderKind;
   remainingMs: number | null;
+  /** Held by that box's own Pause button. */
+  paused?: boolean;
 }
 
 /**
@@ -90,6 +92,11 @@ export function mediaControl(action: MediaAction): Promise<void> {
 /** The app's own full-screen mode (hides the title bar; the sidebar is hidden by CSS). */
 export function setAppFullscreen(enabled: boolean): Promise<void> {
   return invoke("set_app_fullscreen", { enabled });
+}
+
+/** One box's own Pause/Resume; the others keep counting. */
+export function setReminderPaused(kind: ReminderKind, paused: boolean): Promise<void> {
+  return invoke("set_reminder_paused", { kind, paused });
 }
 
 export function setPause(reason: PauseReason | null): Promise<void> {

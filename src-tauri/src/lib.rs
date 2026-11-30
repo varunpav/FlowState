@@ -61,6 +61,13 @@ fn set_reminder_configs<R: Runtime>(
     persist_reminder_configs(&app, &configs);
 }
 
+/// One box's own Pause/Resume on the home page (the tray's "Pause / Resume
+/// all" still uses `set_pause`).
+#[tauri::command]
+fn set_reminder_paused(state: State<SchedulerState>, kind: ReminderKind, paused: bool) {
+    scheduler::set_reminder_paused(&state, kind, paused);
+}
+
 #[tauri::command]
 fn get_state(state: State<SchedulerState>) -> AppStateSnapshot {
     let guard = lock_recover(&state.inner);
@@ -68,10 +75,7 @@ fn get_state(state: State<SchedulerState>) -> AppStateSnapshot {
         reminders: guard
             .reminders
             .iter()
-            .map(|r| ReminderSnapshot {
-                kind: r.kind,
-                remaining_ms: r.remaining_ms,
-            })
+            .map(ReminderSnapshot::of)
             .collect(),
         active_kind: guard.active,
         idle_seconds: idle::idle_seconds(),
@@ -190,6 +194,7 @@ pub fn run() {
             set_remaining_ms,
             set_pause_media_during_takeover,
             set_app_fullscreen,
+            set_reminder_paused,
             media_now_playing,
             media_control,
             set_reminder_configs,

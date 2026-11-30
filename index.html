@@ -53,7 +53,6 @@
 
       <main class="container home-layout" id="home-view">
         <div class="brand">
-          <img src="/src/assets/logo.svg" alt="Flow State" />
           <h1 class="wordmark">Flow State</h1>
         </div>
 
@@ -95,8 +94,11 @@
 
           <!-- Live controls for a running timer — they sit directly under it. -->
           <div class="row home-controls">
-            <button id="start-timer" type="button" class="takeover-confirm">Start timer</button>
-            <button id="pause-toggle" type="button" class="pause-btn">Pause</button>
+            <button id="start-timer" type="button" class="takeover-confirm">Start</button>
+            <button id="pause-toggle" type="button" class="pause-btn" hidden>Pause</button>
+            <button id="reminder-toggle" type="button" class="reminder-toggle" aria-pressed="false">
+              <span class="reminder-toggle-text">Inactive</span>
+            </button>
           </div>
 
           <!-- Controls whatever Windows says is playing. -->
@@ -322,7 +324,7 @@
           </div>
         </div>
 
-        <div class="info-group">
+        <div class="info-group" id="water-benefits">
           <h3 class="info-group-title">Health benefits</h3>
 
           <div class="info-item">
@@ -474,7 +476,6 @@
           </label>
           <div class="row settings-test-row">
             <button id="settings-test-sound" type="button">Test sound</button>
-            <button id="test-alert" type="button">Test alert (5s)</button>
             <button
               id="test-notification"
               type="button"
@@ -482,6 +483,12 @@
             >
               Test notification
             </button>
+          </div>
+          <p class="settings-test-label">Test full-screen alert (in 5s), or jump into a Pomodoro break</p>
+          <div class="row settings-test-row" id="test-alert-row">
+            <button type="button" data-test-kind="hydration">Hydration</button>
+            <button type="button" data-test-kind="pomodoro" data-test-phase="focus" title="A focus session ending">Pomodoro focus</button>
+            <button type="button" data-test-kind="pomodoro" data-test-phase="break" title="Puts the home page's Pomodoro into a break">Pomodoro break</button>
           </div>
         </div>
       </details>
@@ -542,15 +549,19 @@
       </p>
     </div>
 
+    <!-- A reminder that's due: laid out like the home page — its coloured box
+         and the actions on the left, what to do about it on the right. -->
     <div id="takeover-overlay" class="takeover-overlay" hidden>
-      <div class="takeover-card">
-        <img src="/src/assets/logo.svg" alt="" class="takeover-logo" />
-        <h2 class="takeover-title" id="takeover-title">Time to hydrate</h2>
-        <div id="takeover-cv-pane" class="takeover-cv-pane" hidden>
-          <img id="takeover-cv-frame" class="takeover-cv-frame" alt="Camera preview with detection boxes" />
-          <p class="takeover-cv-prompt" id="takeover-cv-prompt"></p>
+      <div class="takeover-layout">
+      <div class="brand takeover-brand">
+        <h1 class="wordmark">Flow State</h1>
+      </div>
+      <div class="takeover-column takeover-main">
+        <div class="takeover-box">
+          <p class="takeover-kind" id="takeover-kind">Hydration</p>
+          <h2 class="takeover-title" id="takeover-title">Time to hydrate</h2>
         </div>
-        <div id="takeover-water-entry" hidden></div>
+        <div class="takeover-actions">
         <div class="row" id="takeover-confirm-row">
           <button id="takeover-confirm" type="button" class="takeover-confirm">Done</button>
         </div>
@@ -574,6 +585,26 @@
         <div class="row" id="takeover-turn-off-row" hidden>
           <button id="takeover-turn-off" type="button" class="ghost-btn">Turn off</button>
         </div>
+        </div>
+      </div>
+      <div class="takeover-column takeover-side">
+        <div class="home-panel takeover-panel" id="takeover-panel">
+          <section class="takeover-pane" data-kind="hydration">
+            <h2 class="home-panel-title">Log a drink</h2>
+            <p class="takeover-pane-hint">Pick how much you drank. That logs it and closes this.</p>
+            <div id="takeover-cv-pane" class="takeover-cv-pane" hidden>
+              <img id="takeover-cv-frame" class="takeover-cv-frame" alt="Camera preview with detection boxes" />
+              <p class="takeover-cv-prompt" id="takeover-cv-prompt"></p>
+            </div>
+            <div id="takeover-water-entry" hidden></div>
+            <!-- Copied from the Stats page's "Health benefits" at startup (main.ts). -->
+            <div class="takeover-benefits" id="takeover-benefits"></div>
+          </section>
+          <!-- The home page's to-do list moves in here while a Pomodoro takeover is up. -->
+          <section class="takeover-pane" data-kind="pomodoro" hidden></section>
+          <!-- Filled from the home page's matching notes at startup (main.ts). -->
+        </div>
+      </div>
       </div>
     </div>
   </body>
