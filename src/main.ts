@@ -53,6 +53,7 @@ import { initTodoList } from "./ui/todoList";
 import { loadTodos, saveTodos } from "./todoStore";
 import { initSettingsPanel } from "./ui/settingsPanel";
 import { initTakeover } from "./ui/takeover";
+import { initTapFeedback } from "./ui/tapFeedback";
 
 let inactiveOverlayEl: HTMLElement | null;
 
@@ -68,6 +69,8 @@ const CV_PREWARM_MS = 3_000;
 const TICK_WATCHDOG_TIMEOUT_MS = 10_000;
 const TICK_WATCHDOG_CHECK_INTERVAL_MS = 5_000;
 
+/** Buttons that spring when pressed. */
+const TAP_FEEDBACK_BUTTONS = ".home-controls button, .media-btn, #home-water-entry button, #todo-add";
 /** How long the page takes to lay out again after the window is resized. */
 const RESIZE_SETTLE_MS = 250;
 /** How often the running session time is written to disk (phase changes save at once). */
@@ -148,6 +151,7 @@ window.addEventListener("DOMContentLoaded", () => {
 
 async function boot() {
   inactiveOverlayEl = document.querySelector("#inactive-overlay");
+  initTapFeedback(document.body, TAP_FEEDBACK_BUTTONS);
 
   const homeViewEl = document.querySelector<HTMLElement>("#home-view")!;
   const historyViewEl = document.querySelector<HTMLElement>("#history-view")!;
@@ -558,7 +562,6 @@ async function boot() {
       labelEl: document.querySelector("#mini-label")!,
       countdownEl: document.querySelector("#mini-countdown")!,
       playBtn: document.querySelector("#mini-play")!,
-      mediaEl: document.querySelector("#mini-player .mini-media")!,
     },
     {
       setMiniPlayer,

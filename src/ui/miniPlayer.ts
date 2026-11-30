@@ -10,8 +10,6 @@ export interface MiniPlayerElements {
   labelEl: HTMLElement;
   countdownEl: HTMLElement;
   playBtn: HTMLButtonElement;
-  /** The media buttons' row; each press there gets tap feedback. */
-  mediaEl: HTMLElement;
 }
 
 export interface MiniPlayerOptions {
@@ -110,18 +108,6 @@ export function initMiniPlayer(el: MiniPlayerElements, options: MiniPlayerOption
   el.openBtn.addEventListener("click", () => void set(true));
   el.expandBtn.addEventListener("click", () => void set(false));
   el.playBtn.addEventListener("click", () => options.onPlayPause(kind));
-
-  // A desktop has nothing to vibrate, so the "haptic" is visual: the pressed
-  // button springs and rings. A class, since :active is gone too fast to see
-  // on a quick click. Disabled buttons send no click, so they stay still.
-  el.mediaEl.addEventListener("click", (event) => {
-    const button = (event.target as Element).closest<HTMLButtonElement>("button");
-    if (!button) return;
-    button.classList.remove("media-tap");
-    void button.offsetWidth; // restarts the animation on a rapid second press
-    button.classList.add("media-tap");
-  });
-  el.mediaEl.addEventListener("animationend", (event) => (event.target as Element).classList.remove("media-tap"));
 
   paintMode();
   return {

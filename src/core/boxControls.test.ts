@@ -36,10 +36,19 @@ describe("boxControls", () => {
 });
 
 describe("boxControls skip", () => {
-  it("is offered only on a counting phased box", () => {
-    expect(boxControls("running", false, false, true).skip).toBe(true);
-    expect(boxControls("running", true, false, true).skip).toBe(true);
-    expect(boxControls("idle", false, false, true).skip).toBe(false);
-    expect(boxControls("running", false, false).skip).toBe(false);
+  it("is usable on a counting phased box, paused or not", () => {
+    expect(boxControls("running", false, false, true).skip).toBe("enabled");
+    expect(boxControls("running", true, false, true).skip).toBe("enabled");
+  });
+
+  it("stays in the row, greyed out, when the phased box isn't counting", () => {
+    expect(boxControls("idle", false, false, true).skip).toBe("disabled");
+    expect(boxControls("off", false, false, true).skip).toBe("disabled");
+  });
+
+  it("is never shown on other boxes", () => {
+    for (const state of ["off", "idle", "running"] as const) {
+      expect(boxControls(state, false, false).skip).toBe("hidden");
+    }
   });
 });

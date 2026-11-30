@@ -36,6 +36,8 @@ const NOTHING_PLAYING: NowPlaying = {
 const POLL_MS = 2_000;
 /** Players apply a command asynchronously, so look again shortly after one, then once more for slow ones. */
 const AFTER_PRESS_MS = [300, 1_000];
+/** How long a pressed play/pause is trusted over a player still reporting the old state. */
+const EXPECT_PLAYING_MS = 3_000;
 
 /**
  * The home page's now-playing card. Windows is the source of truth and is
@@ -46,6 +48,14 @@ export function initMediaBar(el: MediaBarElements, options: MediaBarOptions): Me
   let polling = false;
   /** Bumped to discard the answer to any older, still-pending request. */
   let latestRequest = 0;
+  /** What play/pause was just pressed to, until the player agrees or time runs out. */
+  let expected: { playing: boolean; until: number } | null = null;
+
+  /** The player's word, except while it hasn't caught up with a press: showing it then would bounce the icon. */
+  function shownPlaying(session: NowPlaying): boolean {
+    if (expected && (session.playing === expected.playing || Date.now() >= expected.until)) expected = null;
+    return expected ? expected.playing : session.playing;
+  }
 
   function setPlaying(playing: boolean) {
     el.toggleBtn.classList.toggle("media-playing", playing);
@@ -67,7 +77,9 @@ export function initMediaBar(el: MediaBarElements, options: MediaBarOptions): Me
     }
     el.artEl?.toggleAttribute("hidden", !now.art);
     el.placeholderEl?.toggleAttribute("hidden", Boolean(now.art));
-    setPlaying(now.playing);
+    // With no session there's nothing left to wait for.
+    if (!session) expected = null;
+    setPlaying(shownPlaying(now));
     el.prevBtn.disabled = !now.canPrevious;
     el.toggleBtn.disabled = !now.canPlayPause;
     el.nextBtn.disabled = !now.canNext;
@@ -90,10 +102,15 @@ export function initMediaBar(el: MediaBarElements, options: MediaBarOptions): Me
     // An answer already on its way predates this press.
     latestRequest++;
     polling = false;
-    if (action === "togglePlayPause") setPlaying(!el.toggleBtn.classList.contains("media-playing"));
+    if (action === "togglePlayPause") {
+      const playing = !el.toggleBtn.classList.contains("media-playing");
+      expected = { playing, until: Date.now() + EXPECT_PLAYING_MS };
+      setPlaying(playing);
+    }
     try {
       await options.mediaControl(action);
     } catch (error) {
+      if (action === "togglePlayPause") expected = null;
       options.onError("Controlling media", error);
     }
     for (const delay of AFTER_PRESS_MS) window.setTimeout(() => void refresh(), delay);

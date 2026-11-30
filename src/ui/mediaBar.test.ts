@@ -141,3 +141,73 @@ describe("initMediaBar", () => {
     expect(options.getNowPlaying).not.toHaveBeenCalled();
   });
 });
+
+describe("initMediaBar — play/pause doesn't bounce while the player catches up", () => {
+  const session = (playing: boolean): NowPlaying => ({
+    title: "Song",
+    artist: "Artist",
+    playing,
+    canPrevious: true,
+    canNext: true,
+    canPlayPause: true,
+    art: null,
+  });
+
+  async function pressedWhilePlaying(mediaControl = vi.fn().mockResolvedValue(undefined)) {
+    vi.useFakeTimers();
+    let reported = session(true);
+    const toggleBtn = document.createElement("button");
+    const bar = initMediaBar(
+      { prevBtn: document.createElement("button"), toggleBtn, nextBtn: document.createElement("button") },
+      { getNowPlaying: async () => reported, mediaControl, isActive: () => true, onError: vi.fn() },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const seen: string[] = [];
+    new MutationObserver(() => seen.push(toggleBtn.getAttribute("aria-label")!)).observe(toggleBtn, {
+      attributeFilter: ["aria-label"],
+    });
+    toggleBtn.click();
+    await vi.advanceTimersByTimeAsync(0);
+    return {
+      bar,
+      label: () => toggleBtn.getAttribute("aria-label"),
+      report: (playing: boolean) => (reported = session(playing)),
+      seen,
+    };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ignores the old state until the player reports the new one", async () => {
+    const { label, report, seen } = await pressedWhilePlaying();
+    await vi.advanceTimersByTimeAsync(1_100); // both follow-up checks still read "playing"
+    expect(label()).toBe("Play");
+    report(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(label()).toBe("Play");
+    expect(seen).not.toContain("Pause");
+  });
+
+  it("follows the player again once it has caught up", async () => {
+    const { label, report } = await pressedWhilePlaying();
+    report(false);
+    await vi.advanceTimersByTimeAsync(400);
+    report(true); // resumed from somewhere else
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(label()).toBe("Pause");
+  });
+
+  it("gives up and shows the real state if the player never changes", async () => {
+    const { label } = await pressedWhilePlaying();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(label()).toBe("Pause");
+  });
+
+  it("shows the real state at the next check if the command fails", async () => {
+    const { label } = await pressedWhilePlaying(vi.fn().mockRejectedValue(new Error("no player")));
+    await vi.advanceTimersByTimeAsync(400);
+    expect(label()).toBe("Pause");
+  });
+});

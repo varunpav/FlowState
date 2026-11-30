@@ -301,7 +301,8 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
   function paintControls() {
     const box = boxes[carousel.activeIndex()] ?? boxes[0]!;
     const controls = boxControls(box.state, box.paused, pauseReason !== null, selectedKind() === "pomodoro");
-    el.skipBtn.hidden = !controls.skip;
+    el.skipBtn.hidden = controls.skip === "hidden";
+    el.skipBtn.disabled = controls.skip === "disabled";
     const label = REMINDER_LABELS[selectedKind()];
     el.startTimerBtn.textContent = controls.primary === "start" ? "Start" : "Reset";
     el.startTimerBtn.disabled = controls.primaryDisabled;

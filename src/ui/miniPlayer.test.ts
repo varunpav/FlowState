@@ -11,7 +11,6 @@ function fixture(overrides: Partial<MiniPlayerOptions> = {}) {
     labelEl: document.createElement("p"),
     countdownEl: document.createElement("p"),
     playBtn: document.createElement("button"),
-    mediaEl: document.createElement("div"),
   };
   const options: MiniPlayerOptions = {
     setMiniPlayer: vi.fn().mockResolvedValue(undefined),
@@ -94,28 +93,5 @@ describe("initMiniPlayer", () => {
     expect(mini.isOn()).toBe(false);
     expect(el.rootEl.hidden).toBe(true);
     expect(options.onError).toHaveBeenCalled();
-  });
-});
-
-describe("initMiniPlayer — media tap feedback", () => {
-  it("marks the pressed button, even from its icon, until the animation ends", () => {
-    const { el } = fixture();
-    const button = document.createElement("button");
-    const icon = document.createElement("span");
-    button.append(icon);
-    el.mediaEl.append(button);
-    icon.click();
-    expect(button.classList.contains("media-tap")).toBe(true);
-    button.dispatchEvent(new Event("animationend", { bubbles: true }));
-    expect(button.classList.contains("media-tap")).toBe(false);
-  });
-
-  it("leaves a disabled button still", () => {
-    const { el } = fixture();
-    const button = document.createElement("button");
-    button.disabled = true;
-    el.mediaEl.append(button);
-    button.click();
-    expect(button.classList.contains("media-tap")).toBe(false);
   });
 });

@@ -400,8 +400,11 @@ h1 {
   justify-content: center;
   border: none;
   border-radius: 999px;
-  background: rgba(255, 252, 244, 0.7);
-  color: var(--ink);
+  background: transparent;
+  /* A bare chevron on the box's own colour; the shadow keeps it readable on
+     the paler, faded boxes. */
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .hero-arrow svg {
@@ -410,17 +413,27 @@ h1 {
 }
 
 .hero-arrow:hover {
-  background: rgba(255, 252, 244, 0.95);
+  background: transparent;
+  transform: translateY(-50%) scale(1.2);
 }
 
 .hero-arrow:active {
-  background: var(--tan-surface);
-  color: var(--ink);
+  background: transparent;
+  color: #fff;
+  transform: translateY(-50%) scale(0.92);
 }
 
 .hero-arrow:disabled {
-  opacity: 0.25;
-  background: rgba(255, 252, 244, 0.7);
+  opacity: 0.3;
+  background: transparent;
+  color: #fff;
+  transform: translateY(-50%);
+}
+
+/* The yellow box takes dark chevrons, like its dark text. */
+.home-layout[data-accent="eye"] .hero-arrow {
+  color: #3d2800;
+  filter: none;
 }
 
 .hero-arrow-prev {
@@ -2783,24 +2796,49 @@ body[data-accent="stand"],
   height: 0.95em;
 }
 
-/* Tap feedback on the mini media buttons: held down it sinks, and each press
-   springs back with a ring in the box's colour. */
-.mini-media .media-btn:not(:disabled):active {
-  transform: scale(0.84);
+/* ---------- Tap feedback ----------
+   Held down a button sinks, and each press (ui/tapFeedback.ts adds .tapped)
+   springs back with a ring in the box's colour. Wide buttons move only a
+   little; the small round media buttons can move a lot. */
+.home-controls button,
+.media-btn,
+#home-water-entry button,
+#todo-add {
+  --tap-sink: 0.96;
+  --tap-over: 1.025;
 }
 
-.mini-media .media-btn.media-tap {
-  animation: media-tap 0.34s ease-out;
+.media-btn {
+  --tap-sink: 0.82;
+  --tap-over: 1.14;
 }
 
-@keyframes media-tap {
+.home-controls button:not(:disabled):active,
+.media-btn:not(:disabled):active,
+#home-water-entry button:not(:disabled):active,
+#todo-add:not(:disabled):active {
+  transform: scale(var(--tap-sink));
+}
+
+.tapped {
+  animation: tap 0.34s ease-out;
+}
+
+/* The icon-only media buttons also fill briefly. Text buttons don't: a pale
+   fill would wash out the white labels on the solid ones. */
+.media-btn.tapped {
+  animation:
+    tap 0.34s ease-out,
+    tap-fill 0.34s ease-out;
+}
+
+@keyframes tap {
   0% {
-    transform: scale(0.8);
+    transform: scale(var(--tap-sink));
     box-shadow: 0 0 0 0 var(--accent-solid);
-    background-color: var(--accent-soft);
   }
   55% {
-    transform: scale(1.14);
+    transform: scale(var(--tap-over));
   }
   100% {
     transform: scale(1);
@@ -2808,19 +2846,19 @@ body[data-accent="stand"],
   }
 }
 
-/* Less motion: keep the colour flash, drop the movement. */
-@media (prefers-reduced-motion: reduce) {
-  .mini-media .media-btn:not(:disabled):active {
-    transform: none;
-  }
-
-  .mini-media .media-btn.media-tap {
-    animation-name: media-tap-still;
+@keyframes tap-fill {
+  from {
+    background-color: var(--accent-soft);
   }
 }
 
-@keyframes media-tap-still {
-  from {
-    background-color: var(--accent-soft);
+/* Less motion: keep the ring and fill, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .home-controls button,
+  .media-btn,
+  #home-water-entry button,
+  #todo-add {
+    --tap-sink: 1;
+    --tap-over: 1;
   }
 }

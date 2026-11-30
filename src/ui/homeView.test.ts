@@ -377,7 +377,7 @@ describe("homeView — Pomodoro session and Skip", () => {
     expect(el.pomodoroSessionEl.hidden).toBe(true);
   });
 
-  it("offers Skip only on the counting Pomodoro box", () => {
+  it("keeps Skip on the Pomodoro box, usable only while it counts", () => {
     const { el, view, options } = fixture();
     view.renderTimers(pomodoro(true, 0, 0));
     expect(el.skipBtn.hidden).toBe(true);
@@ -385,9 +385,13 @@ describe("homeView — Pomodoro session and Skip", () => {
     view.renderTimers(pomodoro(true, 0, 0));
     expect(view.selectedKind()).toBe("pomodoro");
     expect(el.skipBtn.hidden).toBe(false);
+    expect(el.skipBtn.disabled).toBe(false);
     el.skipBtn.click();
     expect(options.onSkip).toHaveBeenCalledWith("pomodoro");
     view.renderTimers(pomodoro(false, 0, 0));
+    expect(el.skipBtn.hidden).toBe(false);
+    expect(el.skipBtn.disabled).toBe(true);
+    view.showBox("hydration");
     expect(el.skipBtn.hidden).toBe(true);
   });
 });
