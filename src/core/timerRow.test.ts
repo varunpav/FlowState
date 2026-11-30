@@ -9,8 +9,8 @@ function settings(overrides: (s: Settings) => void): Settings {
   return s;
 }
 
-const FOCUS: PomodoroState = { phase: "focus", completedBlocks: 0 };
-const BREAK: PomodoroState = { phase: "break", completedBlocks: 1 };
+const FOCUS: PomodoroState = { phase: "focus", completedBlocks: 0, sessionCycles: 0, sessionElapsedMs: 0 };
+const BREAK: PomodoroState = { phase: "break", completedBlocks: 1, sessionCycles: 1, sessionElapsedMs: 90_000 };
 
 describe("timerRowModel — hero", () => {
   it("is 'off' when hydration is disabled, regardless of any stray budget", () => {
@@ -110,6 +110,7 @@ describe("timerRowModel — secondary row", () => {
       displayMs: 55 * 60_000,
       running: false,
       phase: "focus",
+      session: { cycles: 1, elapsedMs: 90_000 },
     });
   });
 });

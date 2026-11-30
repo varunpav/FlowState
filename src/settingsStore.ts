@@ -42,7 +42,7 @@ export async function saveSettings(settings: Settings): Promise<void> {
   await store.save();
 }
 
-function isPomodoroState(value: unknown): value is PomodoroState {
+function isPomodoroState(value: unknown): value is Pick<PomodoroState, "phase" | "completedBlocks"> {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
   return (v["phase"] === "focus" || v["phase"] === "break") && typeof v["completedBlocks"] === "number";
@@ -58,7 +58,15 @@ function isPomodoroState(value: unknown): value is PomodoroState {
 export async function loadPomodoroState(): Promise<PomodoroState> {
   const store = await getStore();
   const raw = await store.get(POMODORO_STATE_KEY);
-  return isPomodoroState(raw) ? raw : initialPomodoroState();
+  if (!isPomodoroState(raw)) return initialPomodoroState();
+  // State saved before the session counter existed keeps its phase.
+  const session = raw as Partial<PomodoroState>;
+  return {
+    phase: raw.phase,
+    completedBlocks: raw.completedBlocks,
+    sessionCycles: typeof session.sessionCycles === "number" ? session.sessionCycles : 0,
+    sessionElapsedMs: typeof session.sessionElapsedMs === "number" ? session.sessionElapsedMs : 0,
+  };
 }
 
 export async function savePomodoroState(state: PomodoroState): Promise<void> {

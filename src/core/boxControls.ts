@@ -11,15 +11,18 @@ export interface BoxControls {
   pauseLabel: "Pause" | "Resume";
   /** What the On/Off switch shows. */
   on: boolean;
+  /** Whether Skip (end the current phase now) is offered. */
+  skip: boolean;
 }
 
 /**
  * The two buttons under the selected box. Counting → Reset + Pause. Otherwise
  * → Start + On/Off, with Start greyed out while the reminder is off. A global
  * pause (the tray's "Pause all", or a sleep) reads as Resume on any counting
- * box, since that's what's holding it.
+ * box, since that's what's holding it. A `phased` box (Pomodoro) also offers
+ * Skip while counting.
  */
-export function boxControls(state: BoxState, paused: boolean, globalPause: boolean): BoxControls {
+export function boxControls(state: BoxState, paused: boolean, globalPause: boolean, phased = false): BoxControls {
   if (state === "running") {
     return {
       primary: "reset",
@@ -27,6 +30,7 @@ export function boxControls(state: BoxState, paused: boolean, globalPause: boole
       secondary: "pause",
       pauseLabel: paused || globalPause ? "Resume" : "Pause",
       on: true,
+      skip: phased,
     };
   }
   return {
@@ -35,5 +39,6 @@ export function boxControls(state: BoxState, paused: boolean, globalPause: boole
     secondary: "toggle",
     pauseLabel: "Pause",
     on: state !== "off",
+    skip: false,
   };
 }

@@ -3,7 +3,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { createChime } from "./audio/chime";
 import { formatCountdown } from "./core/format";
 import { isIdle } from "./core/idlePolicy";
-import { advancePomodoro, type PomodoroPhase, type PomodoroState } from "./core/pomodoro";
+import {
+  accumulateSessionTime,
+  advancePomodoro,
+  revertPomodoro,
+  type BudgetSample,
+  type PomodoroPhase,
+  type PomodoroState,
+} from "./core/pomodoro";
 import {
   nextDue,
   reconcileReminders,
@@ -19,6 +26,7 @@ import {
   clearStartupApprovalBlock,
   getNowPlaying,
   setAppFullscreen,
+  setMiniPlayer,
   getState,
   mediaControl,
   onReminderDue,
@@ -39,7 +47,8 @@ import { initErrorBanner, reportError } from "./ui/errorBanner";
 import { initHistoryView } from "./ui/historyView";
 import { initHomeView } from "./ui/homeView";
 import { initFullscreenToggle } from "./ui/fullscreen";
-import { initMediaBar } from "./ui/mediaBar";
+import { initMediaBar, type MediaBar } from "./ui/mediaBar";
+import { initMiniPlayer } from "./ui/miniPlayer";
 import { initTodoList } from "./ui/todoList";
 import { loadTodos, saveTodos } from "./todoStore";
 import { initSettingsPanel } from "./ui/settingsPanel";
@@ -58,6 +67,13 @@ const CV_PREWARM_MS = 3_000;
  */
 const TICK_WATCHDOG_TIMEOUT_MS = 10_000;
 const TICK_WATCHDOG_CHECK_INTERVAL_MS = 5_000;
+
+/** How long the page takes to lay out again after the window is resized. */
+const RESIZE_SETTLE_MS = 250;
+/** How often the running session time is written to disk (phase changes save at once). */
+const SESSION_SAVE_INTERVAL_MS = 30_000;
+/** A phase that ends naturally still had up to about this much left at its last tick. */
+const FINAL_TICK_MAX_MS = 2_000;
 
 function buildReminderConfigs(settings: Settings, pomodoroState: PomodoroState): ReminderConfig[] {
   const pauseWhenIdle = settings.idlePause.enabled;
@@ -149,12 +165,15 @@ async function boot() {
     tabSettingsBtn.classList.toggle("tab-btn-active", tab === "settings");
   }
 
-  initFullscreenToggle(
+  const fullscreen = initFullscreenToggle(
     { buttonEl: document.querySelector("#fullscreen-toggle")! },
     {
       setFullscreen: setAppFullscreen,
-      // A takeover owns the keyboard (and the screen) while it's up.
-      isBlocked: () => !document.querySelector<HTMLElement>("#takeover-overlay")!.hidden,
+      // A takeover owns the keyboard (and the screen) while it's up, and the
+      // mini player is too small to go full screen from.
+      isBlocked: () =>
+        !document.querySelector<HTMLElement>("#takeover-overlay")!.hidden ||
+        document.body.classList.contains("app-mini"),
       onError: reportError,
     },
   );
@@ -218,8 +237,48 @@ async function boot() {
   // autoplay policy can silently block playback the first time it's needed.
   document.addEventListener("pointerdown", () => chime.unlock(), { once: true });
 
+  let miniMediaBar: MediaBar | null = null;
+
   function renderTimerRow() {
-    homeView.renderTimers(timerRowModel(settings, pomodoroState, lastSnapshot));
+    const model = timerRowModel(settings, pomodoroState, lastSnapshot);
+    homeView.renderTimers(model);
+    miniPlayer.render(model, pauseReason !== null);
+  }
+
+  /** The last Pomodoro budget seen, for adding up session time. */
+  let pomodoroSample: BudgetSample | null = null;
+  let sessionSavedAtMs = Date.now();
+  /** False after a test alert, which moves the phase without counting a cycle. */
+  let lastAdvanceCounted = true;
+
+  function trackSessionTime(snapshot: readonly ReminderSnapshot[], nowMs: number) {
+    const remainingMs = remainingOf(snapshot, "pomodoro");
+    // Unarmed readings are skipped, not cleared: a phase that just fired reads
+    // unarmed until the next one is armed, and its last second still counts.
+    if (remainingMs === null) return;
+    const sample = { remainingMs, nowMs };
+    const added = accumulateSessionTime(pomodoroSample, sample);
+    pomodoroSample = sample;
+    if (added === 0) return;
+    pomodoroState = { ...pomodoroState, sessionElapsedMs: pomodoroState.sessionElapsedMs + added };
+    if (nowMs - sessionSavedAtMs >= SESSION_SAVE_INTERVAL_MS) {
+      sessionSavedAtMs = nowMs;
+      void savePomodoroState(pomodoroState).catch((e) => reportError("Saving Pomodoro session", e));
+    }
+  }
+
+  /** Moves to the next phase and arms it — a phase running out and Skip both land here. */
+  async function advancePomodoroPhase() {
+    const advance = advancePomodoro(pomodoroState, {
+      focusMs: settings.pomodoro.focusMs,
+      breakMs: settings.pomodoro.breakMs,
+    });
+    pomodoroState = advance.state;
+    lastAdvanceCounted = true;
+    pomodoroSample = null;
+    await savePomodoroState(pomodoroState);
+    await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+    await setRemainingMs("pomodoro", advance.nextBudgetMs);
   }
 
   function handleWaterLogged(oz: number, nowMs: number) {
@@ -270,6 +329,8 @@ async function boot() {
       longBreakBtn: document.querySelector("#takeover-long-break")!,
       skipRowEl: document.querySelector("#takeover-skip-row")!,
       skipBtn: document.querySelector("#takeover-skip")!,
+      pauseRowEl: document.querySelector("#takeover-pause-row")!,
+      pauseBtn: document.querySelector("#takeover-pause")!,
       snoozeBtn: document.querySelector("#takeover-snooze")!,
       snoozeHintEl: document.querySelector("#takeover-snooze-hint")!,
       turnOffRowEl: document.querySelector("#takeover-turn-off-row")!,
@@ -300,6 +361,21 @@ async function boot() {
       // multi-step async action in this file (onStartTimer, onPauseToggle,
       // onSettingsChanged below) reports its own failures the same way.
       onTurnOffReminder: (kind) => setReminderEnabled(kind, false),
+      // Snooze keeps the phase that just ended, so step back from the one
+      // pre-armed when it fired; it ends again when the snooze runs out.
+      onSnooze: async (kind) => {
+        if (kind !== "pomodoro") return;
+        const reverted = revertPomodoro(pomodoroState);
+        pomodoroState = lastAdvanceCounted ? reverted : { ...pomodoroState, phase: reverted.phase };
+        pomodoroSample = null;
+        await savePomodoroState(pomodoroState);
+        await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+        await refreshTimerState();
+      },
+      onPausePomodoro: async () => {
+        await setReminderPaused("pomodoro", true);
+        await refreshTimerState();
+      },
     },
   );
 
@@ -312,8 +388,15 @@ async function boot() {
     return kind === "pomodoro" ? settings.pomodoro.focusMs : settings.reminders[kind].intervalMs;
   }
 
+  /** Back to focus with a fresh session — what Start and Reset do. */
   async function resetPomodoroPhase() {
-    pomodoroState = { phase: "focus", completedBlocks: pomodoroState.completedBlocks };
+    pomodoroState = {
+      phase: "focus",
+      completedBlocks: pomodoroState.completedBlocks,
+      sessionCycles: 0,
+      sessionElapsedMs: 0,
+    };
+    pomodoroSample = null;
     await savePomodoroState(pomodoroState);
     await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
   }
@@ -350,6 +433,52 @@ async function boot() {
     }
   }
 
+  function startTimer(kind: ReminderKind, minutes: number) {
+    void (async () => {
+      if (kind === "hydration") {
+        settings.reminders.hydration.intervalMs = minutes * 60_000;
+        await saveSettings(settings);
+        settingsPanel.refresh();
+      }
+      if (kind === "pomodoro") await resetPomodoroPhase();
+      // A leftover global pause (tray "Pause all", or a restart) would
+      // otherwise leave the freshly started box frozen.
+      if (pauseReason !== null) {
+        pauseReason = null;
+        homeView.setPause(null);
+        await setPause(null);
+      }
+      await setRemainingMs(kind, startLengthMs(kind));
+      await refreshTimerState();
+    })().catch((e) => reportError("Starting timer", e));
+  }
+
+  /** `paused` is what the timer is now: true asks to resume it. */
+  function togglePause(kind: ReminderKind, paused: boolean) {
+    void (async () => {
+      if (pauseReason !== null) {
+        // A global pause is what's holding it; Resume lifts that, along with
+        // any hold of its own.
+        await setReminderPaused(kind, false);
+        await setPause(null);
+      } else {
+        await setReminderPaused(kind, !paused);
+      }
+      await refreshTimerState();
+    })().catch((e) => reportError("Toggling pause", e));
+  }
+
+  /** Ends the current Pomodoro phase now, without an alert. A held timer stays held. */
+  function skipPhase() {
+    void (async () => {
+      const current = (await getState()).reminders.find((r) => r.kind === "pomodoro");
+      if (!current || current.remainingMs === null) return;
+      await advancePomodoroPhase();
+      if (current.paused) await setReminderPaused("pomodoro", true);
+      await refreshTimerState();
+    })().catch((e) => reportError("Skipping Pomodoro phase", e));
+  }
+
   const homeView = initHomeView(
     {
       containerEl: document.querySelector("#home-view")!,
@@ -359,6 +488,7 @@ async function boot() {
       pomodoroHeroEl: document.querySelector("#pomodoro-hero")!,
       pomodoroHeroLabelEl: document.querySelector("#pomodoro-hero-label")!,
       pomodoroHeroCountdownEl: document.querySelector("#pomodoro-hero-countdown")!,
+      pomodoroSessionEl: document.querySelector("#pomodoro-session")!,
       eyeHeroEl: document.querySelector("#eye-hero")!,
       eyeHeroLabelEl: document.querySelector("#eye-hero-label")!,
       eyeHeroCountdownEl: document.querySelector("#eye-hero-countdown")!,
@@ -381,6 +511,7 @@ async function boot() {
       startTimerBtn: document.querySelector("#start-timer")!,
       pauseBtn: document.querySelector("#pause-toggle")!,
       reminderToggleBtn: document.querySelector("#reminder-toggle")!,
+      skipBtn: document.querySelector("#skip-phase")!,
     },
     {
       bottleOz: settings.water.bottleOz,
@@ -398,25 +529,7 @@ async function boot() {
           settingsPanel.refresh();
         })().catch((e) => reportError("Updating hydration interval", e));
       },
-      onStart: (kind, minutes) => {
-        void (async () => {
-          if (kind === "hydration") {
-            settings.reminders.hydration.intervalMs = minutes * 60_000;
-            await saveSettings(settings);
-            settingsPanel.refresh();
-          }
-          if (kind === "pomodoro") await resetPomodoroPhase();
-          // A leftover global pause (tray "Pause all", or a restart) would
-          // otherwise leave the freshly started box frozen.
-          if (pauseReason !== null) {
-            pauseReason = null;
-            homeView.setPause(null);
-            await setPause(null);
-          }
-          await setRemainingMs(kind, startLengthMs(kind));
-          await refreshTimerState();
-        })().catch((e) => reportError("Starting timer", e));
-      },
+      onStart: startTimer,
       onReset: (kind) => {
         void (async () => {
           await setRemainingMs(kind, null);
@@ -424,20 +537,47 @@ async function boot() {
           await refreshTimerState();
         })().catch((e) => reportError("Resetting timer", e));
       },
-      onPauseToggle: (kind, paused) => {
-        void (async () => {
-          if (pauseReason !== null) {
-            // A global pause is what's holding it; Resume lifts that.
-            await setPause(null);
-          } else {
-            await setReminderPaused(kind, !paused);
-          }
-          await refreshTimerState();
-        })().catch((e) => reportError("Toggling pause", e));
-      },
+      onPauseToggle: togglePause,
+      onSkip: skipPhase,
       onToggleEnabled: (kind) => {
         void setReminderEnabled(kind, !isReminderEnabled(kind));
       },
+    },
+  );
+
+  // A freshly loaded page always shows the full layout, so make the window
+  // match if a reload happened while it was shrunk. A no-op otherwise; it only
+  // refuses while an alert is up, which owns the window anyway.
+  void setMiniPlayer(false).catch(() => {});
+
+  const miniPlayer = initMiniPlayer(
+    {
+      rootEl: document.querySelector("#mini-player")!,
+      openBtn: document.querySelector("#mini-toggle")!,
+      expandBtn: document.querySelector("#mini-expand")!,
+      labelEl: document.querySelector("#mini-label")!,
+      countdownEl: document.querySelector("#mini-countdown")!,
+      playBtn: document.querySelector("#mini-play")!,
+      mediaEl: document.querySelector("#mini-player .mini-media")!,
+    },
+    {
+      setMiniPlayer,
+      beforeEnable: () => fullscreen.set(false),
+      getSelectedKind: () => homeView.selectedKind(),
+      onPlayPause: (kind) => {
+        const entry = lastSnapshot.find((r) => r.kind === kind);
+        if (!entry || entry.remainingMs === null) startTimer(kind, homeView.getIntervalMinutes());
+        else togglePause(kind, entry.paused === true || pauseReason !== null);
+      },
+      // The mini media buttons only poll while shown, so fill them in at once.
+      onChange: (enabled) => {
+        if (enabled) void miniMediaBar?.refresh();
+      },
+      // Hiding the home page and resizing the window knocks the carousel off
+      // its box (sometimes onto a neighbour), so bring it back once the
+      // resize has landed.
+      onRestored: (kind) => window.setTimeout(() => homeView.showBox(kind), RESIZE_SETTLE_MS),
+      onError: reportError,
     },
   );
 
@@ -454,7 +594,7 @@ async function boot() {
       void (async () => {
         if (kind === "pomodoro" && phase === "break") {
           // "Pomodoro break": straight into a break, shown on the home page.
-          pomodoroState = { phase: "break", completedBlocks: pomodoroState.completedBlocks };
+          pomodoroState = { ...pomodoroState, phase: "break" };
           await savePomodoroState(pomodoroState);
           await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
           await setRemainingMs("pomodoro", settings.pomodoro.breakMs);
@@ -503,7 +643,7 @@ async function boot() {
   function debugTriggerPomodoro(phase: PomodoroPhase) {
     return () => {
       void (async () => {
-        pomodoroState = { phase, completedBlocks: pomodoroState.completedBlocks };
+        pomodoroState = { ...pomodoroState, phase };
         await savePomodoroState(pomodoroState);
         await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
         await setRemainingMs("pomodoro", 5_000);
@@ -598,7 +738,21 @@ async function boot() {
     {
       getNowPlaying,
       mediaControl,
-      isActive: () => !homeViewEl.hidden && document.visibilityState !== "hidden",
+      isActive: () => !homeViewEl.hidden && !miniPlayer.isOn() && document.visibilityState !== "hidden",
+      onError: reportError,
+    },
+  );
+
+  miniMediaBar = initMediaBar(
+    {
+      prevBtn: document.querySelector("#mini-media-prev")!,
+      toggleBtn: document.querySelector("#mini-media-toggle")!,
+      nextBtn: document.querySelector("#mini-media-next")!,
+    },
+    {
+      getNowPlaying,
+      mediaControl,
+      isActive: () => miniPlayer.isOn() && document.visibilityState !== "hidden",
       onError: reportError,
     },
   );
@@ -678,6 +832,7 @@ async function boot() {
 
     lastArmed = armedFrom(payload.reminders);
     lastSnapshot = payload.reminders;
+    trackSessionTime(payload.reminders, payload.nowMs);
     renderTimerRow();
 
     // Pre-warm the camera a few seconds ahead of an imminent hydration
@@ -761,10 +916,12 @@ async function boot() {
           // picking a break really starts one. It just isn't counted as a
           // finished focus block.
           const advance = advancePomodoro(
-            { phase: testPhase, completedBlocks: pomodoroState.completedBlocks },
+            { ...pomodoroState, phase: testPhase },
             { focusMs: settings.pomodoro.focusMs, breakMs: settings.pomodoro.breakMs },
           );
-          pomodoroState = { phase: advance.state.phase, completedBlocks: pomodoroState.completedBlocks };
+          pomodoroState = { ...pomodoroState, phase: advance.state.phase };
+          lastAdvanceCounted = false;
+          pomodoroSample = null;
           await savePomodoroState(pomodoroState);
           await setRemainingMs("pomodoro", advance.nextBudgetMs);
         }
@@ -775,18 +932,18 @@ async function boot() {
       }
 
       if (kind === "pomodoro") {
-        const advance = advancePomodoro(pomodoroState, {
-          focusMs: settings.pomodoro.focusMs,
-          breakMs: settings.pomodoro.breakMs,
-        });
-        pomodoroState = advance.state;
-        await savePomodoroState(pomodoroState);
-        await setReminderConfigs(buildReminderConfigs(settings, pomodoroState));
+        // Count the sliver between the last tick and zero.
+        if (pomodoroSample && pomodoroSample.remainingMs <= FINAL_TICK_MAX_MS) {
+          pomodoroState = {
+            ...pomodoroState,
+            sessionElapsedMs: pomodoroState.sessionElapsedMs + pomodoroSample.remainingMs,
+          };
+        }
         // Pre-arm before rendering the overlay — the budget written now is
         // inert until release_takeover (Rust gates the decrement loop on
         // `active.is_none()`), so it's already in place by the time the
         // user clicks Confirm; no IPC round-trip on that click path.
-        await setRemainingMs("pomodoro", advance.nextBudgetMs);
+        await advancePomodoroPhase();
       } else if (settings.reminders[kind].enabled) {
         await setRemainingMs(kind, settings.reminders[kind].intervalMs);
       }

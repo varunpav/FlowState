@@ -28,6 +28,9 @@ export interface TakeoverElements {
   longBreakBtn: HTMLButtonElement;
   skipRowEl: HTMLElement;
   skipBtn: HTMLButtonElement;
+  /** Pomodoro only: dismiss and hold the next phase until Resume. */
+  pauseRowEl: HTMLElement;
+  pauseBtn: HTMLButtonElement;
   snoozeBtn: HTMLButtonElement;
   snoozeHintEl: HTMLElement;
   /** The escape hatch that persistently disables the reminder that just fired — see `core/turnOffPolicy.ts` for when it's actually shown. */
@@ -82,6 +85,14 @@ export interface TakeoverCallbacks {
    * matters).
    */
   onTurnOffReminder: (kind: ReminderKind) => Promise<void>;
+  /**
+   * Runs before the snooze budget is written. Pomodoro has already moved to
+   * the next phase by now, so main.ts moves it back: snoozing keeps the phase
+   * that just ended.
+   */
+  onSnooze: (kind: ReminderKind) => Promise<void>;
+  /** Holds the pre-armed next Pomodoro phase until the user resumes it. */
+  onPausePomodoro: () => Promise<void>;
 }
 
 /** The page colour for a takeover — the same accents the home page uses. */
@@ -289,6 +300,7 @@ export function initTakeover(
         return;
       }
       snoozeStateByKind[kind] = result.state;
+      await callbacks.onSnooze(kind);
       // Overwrites the pre-armed full interval — snoozing means "not the
       // full interval, just a short grace period."
       await setRemainingMs(kind, snoozeMs);
@@ -316,6 +328,15 @@ export function initTakeover(
   //   if (activeKind !== "hydration") return;
   //   doSnooze("hydration", 5_000);
   // });
+
+  el.pauseBtn.addEventListener("click", () => {
+    void (async () => {
+      if (activeKind !== "pomodoro") return;
+      // Before release, so the next phase never gets a chance to count.
+      await callbacks.onPausePomodoro();
+      await confirm();
+    })();
+  });
 
   el.turnOffBtn.addEventListener("click", () => {
     void (async () => {
@@ -386,6 +407,7 @@ export function initTakeover(
   return {
     show(kind: ReminderKind) {
       activeKind = kind;
+      el.pauseRowEl.hidden = kind !== "pomodoro";
       syncSnoozeAvailability();
       syncTurnOffAvailability();
       // DEBUG — temporary, hydration-only, commented out. See the commented-out debugSnoozeBtn listener above.

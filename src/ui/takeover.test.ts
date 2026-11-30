@@ -59,6 +59,8 @@ function buildElements(): TakeoverElements {
     longBreakBtn: document.createElement("button"),
     skipRowEl: document.createElement("div"),
     skipBtn: document.createElement("button"),
+    pauseRowEl: document.createElement("div"),
+    pauseBtn: document.createElement("button"),
     snoozeBtn: document.createElement("button"),
     snoozeHintEl: document.createElement("p"),
     turnOffRowEl: document.createElement("div"),
@@ -107,6 +109,8 @@ function fixture(overrides: (settings: Settings) => void = () => {}) {
     onWaterLogged: vi.fn(),
     getPomodoroPhaseJustEnded: vi.fn(() => "break" as const),
     onTurnOffReminder: vi.fn().mockResolvedValue(undefined),
+    onSnooze: vi.fn().mockResolvedValue(undefined),
+    onPausePomodoro: vi.fn().mockResolvedValue(undefined),
   };
   const takeover = initTakeover(el, settings, chime, callbacks);
   return { el, settings, chime, callbacks, takeover };
@@ -650,5 +654,48 @@ describe("initTakeover — camera pre-warm", () => {
     takeover.cancelCvPrewarm();
 
     expect(cvStop).not.toHaveBeenCalled();
+  });
+});
+
+describe("initTakeover — snooze and Pomodoro pause", () => {
+  it("lets the caller restore the phase before the snooze budget is written", async () => {
+    const { el, takeover, callbacks, settings } = fixture();
+    takeover.show("pomodoro");
+    el.snoozeBtn.click();
+    await flush();
+    expect(callbacks.onSnooze).toHaveBeenCalledWith("pomodoro");
+    expect(setRemainingMs).toHaveBeenCalledWith("pomodoro", settings.snoozeMs);
+    expect(vi.mocked(callbacks.onSnooze).mock.invocationCallOrder[0]!).toBeLessThan(
+      vi.mocked(setRemainingMs).mock.invocationCallOrder[0]!,
+    );
+    expect(el.overlayEl.hidden).toBe(true);
+  });
+
+  it("offers Pause cycle on Pomodoro only, for either phase", async () => {
+    const { el, takeover, callbacks } = fixture();
+    takeover.show("eyeBreak");
+    expect(el.pauseRowEl.hidden).toBe(true);
+    el.confirmBtn.click();
+    await flush();
+    for (const phase of ["break", "focus"] as const) {
+      vi.mocked(callbacks.getPomodoroPhaseJustEnded).mockReturnValue(phase);
+      takeover.show("pomodoro");
+      expect(el.pauseRowEl.hidden).toBe(false);
+      el.confirmBtn.click();
+      await flush();
+    }
+  });
+
+  it("Pause cycle holds the next phase, then releases without touching the budget", async () => {
+    const { el, takeover, callbacks } = fixture();
+    takeover.show("pomodoro");
+    el.pauseBtn.click();
+    await flush();
+    expect(callbacks.onPausePomodoro).toHaveBeenCalledOnce();
+    expect(setRemainingMs).not.toHaveBeenCalled();
+    expect(vi.mocked(callbacks.onPausePomodoro).mock.invocationCallOrder[0]!).toBeLessThan(
+      vi.mocked(releaseTakeover).mock.invocationCallOrder[0]!,
+    );
+    expect(el.overlayEl.hidden).toBe(true);
   });
 });

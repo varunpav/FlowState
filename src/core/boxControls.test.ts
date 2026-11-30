@@ -34,3 +34,12 @@ describe("boxControls", () => {
     expect(boxControls("idle", false, true).secondary).toBe("toggle");
   });
 });
+
+describe("boxControls skip", () => {
+  it("is offered only on a counting phased box", () => {
+    expect(boxControls("running", false, false, true).skip).toBe(true);
+    expect(boxControls("running", true, false, true).skip).toBe(true);
+    expect(boxControls("idle", false, false, true).skip).toBe(false);
+    expect(boxControls("running", false, false).skip).toBe(false);
+  });
+});

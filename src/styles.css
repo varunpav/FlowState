@@ -83,6 +83,20 @@ body {
   backdrop-filter: blur(6px);
 }
 
+.mini-toggle {
+  right: 3.9em;
+}
+
+/* Mini player is its own window mode, so it replaces full screen's button. */
+.app-fullscreen .mini-toggle {
+  opacity: 0.35;
+}
+
+.app-fullscreen .mini-toggle:hover,
+.app-fullscreen .mini-toggle:focus-visible {
+  opacity: 1;
+}
+
 .fullscreen-toggle:hover {
   background: var(--tan-surface);
   color: var(--ink);
@@ -464,6 +478,22 @@ h1 {
   color: #fff4f0;
 }
 
+.hero-session {
+  margin: 0 0 0.7em;
+  align-self: center;
+  padding: 0.25em 0.9em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff4f0;
+  font-size: 0.95em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-session[hidden] {
+  display: none;
+}
+
 .hero-dots {
   display: flex;
   justify-content: center;
@@ -834,27 +864,6 @@ h1 {
   border-radius: var(--radius);
   font-size: 1em;
   font-weight: 600;
-}
-
-/* While running, both buttons step back to quiet cards so the countdown leads.
-   Paused fills in, so it stays legible as a state. */
-.home-running .home-controls button {
-  background: var(--tan-surface);
-  border-color: var(--tan-border);
-  box-shadow: var(--shadow);
-  color: var(--blue-dark);
-}
-
-.home-running .home-controls button:hover {
-  background: var(--blue-light);
-  border-color: var(--blue);
-}
-
-.home-running .home-controls .pause-btn-active,
-.home-running .home-controls .pause-btn-active:hover {
-  background: var(--blue);
-  border-color: var(--blue-dark);
-  color: var(--tan-surface);
 }
 
 /* Too narrow for halves: stack. */
@@ -2054,29 +2063,48 @@ body[data-accent="stand"],
   filter: brightness(1.1);
 }
 
+/* Every control under the box takes the box's colour in every state, so none
+   of the global blue button colours show through. */
+.home-layout .home-controls button {
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.home-layout .home-controls button:not(.pause-btn-active):not(:disabled):hover {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.home-layout .home-controls button:not(:disabled):active {
+  background-color: var(--accent-solid);
+  color: #fff;
+}
+
+.home-controls .skip-btn[hidden] {
+  display: none;
+}
+
 .home-layout .home-panel-title {
   color: var(--accent);
   transition: color 0.35s ease;
 }
 
-.home-layout .home-controls .pause-btn:not(.pause-btn-active):not(:disabled) {
-  color: var(--accent);
-}
-
 /* The selected box's Active/Inactive button (in Pause's place while it
-   isn't counting). Active reads in the box's colour; Inactive is greyed. */
+   isn't counting). Both stay in the box's colour; Inactive is faded and
+   dashed so it reads as off. */
 .home-controls .reminder-toggle[hidden],
 .home-controls .pause-btn[hidden] {
   display: none;
 }
 
 .home-layout .home-controls .reminder-toggle[aria-pressed="true"] {
-  color: var(--accent);
   border-color: var(--accent);
 }
 
 .home-layout .home-controls .reminder-toggle[aria-pressed="false"] {
-  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--accent);
+  opacity: 0.65;
 }
 
 /* Pause (when it's holding the timer as Resume) in the box's colour. */
@@ -2618,4 +2646,181 @@ body[data-accent="stand"],
   font-size: 0.88em;
   line-height: 1.5;
   color: var(--ink-soft);
+}
+
+/* ---------- Mini player ----------
+   The window itself shrinks to a small always-on-top card (Rust), and the app
+   drops everything but this. Colours come from body[data-accent], so it
+   matches the box it was opened from. A takeover still covers it. */
+.mini-player {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2em;
+  padding: 0.4em 0.8em 0.6em;
+  background-color: var(--accent-page);
+  border: 2px solid var(--accent-solid);
+  overflow: hidden;
+  user-select: none;
+  cursor: move;
+}
+
+.mini-player[hidden] {
+  display: none;
+}
+
+.app-mini .rail,
+.app-mini .app-content {
+  display: none;
+}
+
+.mini-top,
+.mini-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.mini-label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--accent);
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+.mini-player .mini-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.mini-main .mini-media {
+  justify-self: end;
+}
+
+.mini-countdown {
+  min-width: 0;
+  margin: 0;
+  color: var(--accent);
+  font-size: 2.1em;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-player button {
+  cursor: pointer;
+  color: var(--accent);
+  background-color: var(--accent-panel);
+  border-color: var(--accent-line);
+}
+
+.mini-player button:not(:disabled):hover {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.mini-player button:disabled {
+  cursor: default;
+}
+
+.mini-player .mini-expand {
+  display: flex;
+  padding: 0.25em;
+  border-color: transparent;
+  background: transparent;
+}
+
+.mini-expand svg {
+  width: 0.9em;
+  height: 0.9em;
+}
+
+/* A pill the height of the media play ring beside it, outlined the same way. */
+.mini-player .mini-play {
+  min-width: 5.6em;
+  height: 2.35em;
+  padding: 0 0.9em;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.mini-player .mini-play:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.mini-media {
+  gap: 0;
+}
+
+.mini-media .media-btn {
+  width: 2em;
+  height: 2em;
+}
+
+/* The arrows have no ring at rest, but light up on hover just like play/pause. */
+.mini-player .mini-media .media-btn:not(.media-btn-main) {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.mini-player .mini-media .media-btn:not(.media-btn-main):not(:disabled):hover {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+}
+
+.mini-media .media-btn svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+/* Tap feedback on the mini media buttons: held down it sinks, and each press
+   springs back with a ring in the box's colour. */
+.mini-media .media-btn:not(:disabled):active {
+  transform: scale(0.84);
+}
+
+.mini-media .media-btn.media-tap {
+  animation: media-tap 0.34s ease-out;
+}
+
+@keyframes media-tap {
+  0% {
+    transform: scale(0.8);
+    box-shadow: 0 0 0 0 var(--accent-solid);
+    background-color: var(--accent-soft);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+/* Less motion: keep the colour flash, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .mini-media .media-btn:not(:disabled):active {
+    transform: none;
+  }
+
+  .mini-media .media-btn.media-tap {
+    animation-name: media-tap-still;
+  }
+}
+
+@keyframes media-tap-still {
+  from {
+    background-color: var(--accent-soft);
+  }
 }

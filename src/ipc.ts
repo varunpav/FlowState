@@ -94,6 +94,11 @@ export function setAppFullscreen(enabled: boolean): Promise<void> {
   return invoke("set_app_fullscreen", { enabled });
 }
 
+/** Shrinks the window to the always-on-top corner card, or restores it. */
+export function setMiniPlayer(enabled: boolean): Promise<void> {
+  return invoke("set_mini_player", { enabled });
+}
+
 /** One box's own Pause/Resume; the others keep counting. */
 export function setReminderPaused(kind: ReminderKind, paused: boolean): Promise<void> {
   return invoke("set_reminder_paused", { kind, paused });

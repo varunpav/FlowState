@@ -35,6 +35,8 @@ export interface HomeViewElements {
   pomodoroHeroEl: HTMLElement;
   pomodoroHeroLabelEl: HTMLElement;
   pomodoroHeroCountdownEl: HTMLElement;
+  /** The line above the Pomodoro label: focus cycles finished this session. */
+  pomodoroSessionEl: HTMLElement;
   eyeHeroEl: HTMLElement;
   eyeHeroLabelEl: HTMLElement;
   eyeHeroCountdownEl: HTMLElement;
@@ -59,6 +61,8 @@ export interface HomeViewElements {
   pauseBtn: HTMLButtonElement;
   /** The selected box's On/Off switch, shown in Pause's place while it isn't counting. */
   reminderToggleBtn: HTMLButtonElement;
+  /** Ends the current Pomodoro phase early. */
+  skipBtn: HTMLButtonElement;
 }
 
 export interface HomeViewOptions {
@@ -76,6 +80,7 @@ export interface HomeViewOptions {
   onPauseToggle: (kind: ReminderKind, paused: boolean) => void;
   /** The On/Off switch: turns the reminder itself on or off (doesn't start it). */
   onToggleEnabled: (kind: ReminderKind) => void;
+  onSkip: (kind: ReminderKind) => void;
 }
 
 export interface HomeView {
@@ -91,6 +96,8 @@ export interface HomeView {
   getIntervalMinutes(): number;
   /** Brings that reminder's box forward in the carousel. */
   showBox(kind: ReminderKind): void;
+  /** The reminder whose box is in view. */
+  selectedKind(): ReminderKind;
   /** `null` = running. `"system"` gets its own hero wording (see renderTimers) — a sleep/restart pause reads differently from one the user asked for. */
   setPause(reason: PauseReason | null): void;
 }
@@ -293,7 +300,8 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
 
   function paintControls() {
     const box = boxes[carousel.activeIndex()] ?? boxes[0]!;
-    const controls = boxControls(box.state, box.paused, pauseReason !== null);
+    const controls = boxControls(box.state, box.paused, pauseReason !== null, selectedKind() === "pomodoro");
+    el.skipBtn.hidden = !controls.skip;
     const label = REMINDER_LABELS[selectedKind()];
     el.startTimerBtn.textContent = controls.primary === "start" ? "Start" : "Reset";
     el.startTimerBtn.disabled = controls.primaryDisabled;
@@ -330,6 +338,7 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
     options.onPauseToggle(selectedKind(), (box?.paused ?? false) || pauseReason !== null);
   });
   el.reminderToggleBtn.addEventListener("click", () => options.onToggleEnabled(selectedKind()));
+  el.skipBtn.addEventListener("click", () => options.onSkip(selectedKind()));
 
   return {
     renderTimers(model: TimerRowModel) {
@@ -369,6 +378,11 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
         boxEl.classList.toggle("hero-off", !running);
         boxEl.classList.toggle("hero-paused", running && (paused || pauseReason !== null));
         if (kind === "pomodoro") {
+          const session = running ? entry?.session : undefined;
+          el.pomodoroSessionEl.hidden = session === undefined;
+          el.pomodoroSessionEl.textContent = session
+            ? `${session.cycles} cycle${session.cycles === 1 ? "" : "s"}`
+            : "";
           boxEl.classList.toggle("hero-pomodoro-break", phase === "break");
           if (pomodoroOnBreak !== (phase === "break")) {
             pomodoroOnBreak = phase === "break";
@@ -430,6 +444,8 @@ export function initHomeView(el: HomeViewElements, options: HomeViewOptions): Ho
       pauseReason = reason;
       paintControls();
     },
+
+    selectedKind,
 
     showBox(kind: ReminderKind) {
       const index = BOX_KINDS.indexOf(kind);

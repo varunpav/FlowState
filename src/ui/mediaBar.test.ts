@@ -49,10 +49,10 @@ describe("initMediaBar", () => {
   it("shows the title, artist and art of what's playing", async () => {
     const { el } = setup();
     await flush();
-    expect(el.titleEl.textContent).toBe("Song");
-    expect(el.artistEl.textContent).toBe("Artist");
-    expect(el.artEl.getAttribute("src")).toBe(SONG.art);
-    expect(el.placeholderEl.hasAttribute("hidden")).toBe(true);
+    expect(el.titleEl!.textContent).toBe("Song");
+    expect(el.artistEl!.textContent).toBe("Artist");
+    expect(el.artEl!.getAttribute("src")).toBe(SONG.art);
+    expect(el.placeholderEl!.hasAttribute("hidden")).toBe(true);
     expect(el.toggleBtn.getAttribute("aria-label")).toBe("Pause");
   });
 
@@ -61,9 +61,9 @@ describe("initMediaBar", () => {
     const { el } = setup({ getNowPlaying });
     await flush();
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(el.titleEl.textContent).toBe("Nothing playing");
-    expect(el.artistEl.textContent).toBe("");
-    expect(el.artEl.hasAttribute("src")).toBe(false);
+    expect(el.titleEl!.textContent).toBe("Nothing playing");
+    expect(el.artistEl!.textContent).toBe("");
+    expect(el.artEl!.hasAttribute("src")).toBe(false);
     expect([el.prevBtn, el.toggleBtn, el.nextBtn].every((b) => b.disabled)).toBe(true);
     expect(el.toggleBtn.getAttribute("aria-label")).toBe("Play");
   });
@@ -71,8 +71,8 @@ describe("initMediaBar", () => {
   it("shows the placeholder and a Play button for a paused track with no art", async () => {
     const { el } = setup({ getNowPlaying: vi.fn().mockResolvedValue({ ...SONG, art: null, playing: false }) });
     await flush();
-    expect(el.artEl.hasAttribute("hidden")).toBe(true);
-    expect(el.placeholderEl.hasAttribute("hidden")).toBe(false);
+    expect(el.artEl!.hasAttribute("hidden")).toBe(true);
+    expect(el.placeholderEl!.hasAttribute("hidden")).toBe(false);
     expect(el.toggleBtn.getAttribute("aria-label")).toBe("Play");
     expect(el.toggleBtn.classList.contains("media-playing")).toBe(false);
   });

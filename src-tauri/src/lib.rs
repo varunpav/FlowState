@@ -2,6 +2,7 @@ mod autostart;
 mod cv;
 mod idle;
 mod media;
+mod mini;
 mod scheduler;
 
 use cv::CvState;
@@ -110,6 +111,11 @@ fn set_app_fullscreen<R: Runtime>(app: AppHandle<R>, state: State<SchedulerState
 }
 
 #[tauri::command]
+fn set_mini_player<R: Runtime>(app: AppHandle<R>, state: State<SchedulerState>, enabled: bool) -> Result<(), String> {
+    mini::set_mini_player(&app, &state, enabled)
+}
+
+#[tauri::command]
 fn set_pause_media_during_takeover(state: State<SchedulerState>, enabled: bool) {
     lock_recover(&state.inner).pause_media_during_takeover = enabled;
 }
@@ -194,6 +200,7 @@ pub fn run() {
             set_remaining_ms,
             set_pause_media_during_takeover,
             set_app_fullscreen,
+            set_mini_player,
             set_reminder_paused,
             media_now_playing,
             media_control,

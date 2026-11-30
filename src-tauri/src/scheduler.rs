@@ -168,6 +168,9 @@ pub struct SchedulerInner {
     /// `set_app_fullscreen`). A takeover forces full screen; releasing it
     /// returns to this instead of always dropping back to a normal window.
     pub user_fullscreen: bool,
+    /// Set while the window is shrunk to the mini player (see `mini.rs`),
+    /// holding what to restore. A takeover keeps the card on top afterwards.
+    pub mini_restore: Option<crate::mini::WindowGeometry>,
 }
 
 impl Default for SchedulerInner {
@@ -185,6 +188,7 @@ impl Default for SchedulerInner {
             pause: None,
             pause_media_during_takeover: true,
             user_fullscreen: false,
+            mini_restore: None,
         }
     }
 }
@@ -601,14 +605,14 @@ fn perform_takeover<R: Runtime>(app: &AppHandle<R>) {
 /// identical either way; they only differ in what budget TS sets afterward.
 /// Idempotent: a no-op unless a takeover is actually active.
 pub fn release_takeover<R: Runtime>(app: &AppHandle<R>, state: &SchedulerState) {
-    let user_fullscreen = {
+    let (user_fullscreen, mini) = {
         let mut guard = lock_recover(&state.inner);
         if guard.active.is_none() {
             return;
         }
         guard.active = None;
         guard.hold_until_ms = now_ms() + HOLD_MS;
-        guard.user_fullscreen
+        (guard.user_fullscreen, guard.mini_restore.is_some())
     };
     // Unconditional: a no-op unless we actually paused something, and still
     // correct if the setting was switched off mid-takeover.
@@ -616,7 +620,8 @@ pub fn release_takeover<R: Runtime>(app: &AppHandle<R>, state: &SchedulerState) 
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.request_user_attention(None);
         let _ = window.set_fullscreen(user_fullscreen);
-        let _ = window.set_always_on_top(false);
+        // The mini player lives on top; a normal window doesn't.
+        let _ = window.set_always_on_top(mini);
         // Deliberately no hide() — confirm/snooze should leave the window
         // exactly where it was (a normal window), not banish it to the
         // tray. hide() is reserved for the close-to-tray behavior in

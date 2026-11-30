@@ -1,11 +1,12 @@
 import type { MediaAction, NowPlaying } from "../ipc";
 
 export interface MediaBarElements {
-  artEl: HTMLImageElement;
+  /** Art and text are optional: the mini player shows only the buttons. */
+  artEl?: HTMLImageElement;
   /** Shown in the art's place when the player offers none. */
-  placeholderEl: Element;
-  titleEl: HTMLElement;
-  artistEl: HTMLElement;
+  placeholderEl?: Element;
+  titleEl?: HTMLElement;
+  artistEl?: HTMLElement;
   prevBtn: HTMLButtonElement;
   toggleBtn: HTMLButtonElement;
   nextBtn: HTMLButtonElement;
@@ -53,17 +54,19 @@ export function initMediaBar(el: MediaBarElements, options: MediaBarOptions): Me
 
   function render(session: NowPlaying | null) {
     const now = session ?? NOTHING_PLAYING;
-    el.titleEl.textContent = now.title;
-    el.titleEl.title = now.title;
-    el.artistEl.textContent = now.artist;
+    if (el.titleEl) {
+      el.titleEl.textContent = now.title;
+      el.titleEl.title = now.title;
+    }
+    if (el.artistEl) el.artistEl.textContent = now.artist;
     // Only touched on change: reassigning the same data URL every poll would re-decode it.
-    if (now.art !== shownArt) {
+    if (el.artEl && now.art !== shownArt) {
       shownArt = now.art;
       if (now.art) el.artEl.src = now.art;
       else el.artEl.removeAttribute("src");
     }
-    el.artEl.toggleAttribute("hidden", !now.art);
-    el.placeholderEl.toggleAttribute("hidden", Boolean(now.art));
+    el.artEl?.toggleAttribute("hidden", !now.art);
+    el.placeholderEl?.toggleAttribute("hidden", Boolean(now.art));
     setPlaying(now.playing);
     el.prevBtn.disabled = !now.canPrevious;
     el.toggleBtn.disabled = !now.canPlayPause;

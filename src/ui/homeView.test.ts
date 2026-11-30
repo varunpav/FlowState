@@ -54,6 +54,8 @@ function buildElements(): HomeViewElements {
     startTimerBtn: document.createElement("button"),
     pauseBtn: document.createElement("button"),
     reminderToggleBtn: toggleButton(),
+    pomodoroSessionEl: document.createElement("p"),
+    skipBtn: document.createElement("button"),
   };
 }
 
@@ -75,6 +77,7 @@ function fixture() {
     onReset: vi.fn(),
     onPauseToggle: vi.fn(),
     onToggleEnabled: vi.fn(),
+    onSkip: vi.fn(),
   };
   const view = initHomeView(el, options);
   return { el, options, view };
@@ -342,5 +345,49 @@ describe("initHomeView — right panel follows the box in view", () => {
     el.heroNextBtn.click();
     expect(visiblePanes(el)).toEqual(["3"]);
     expect(el.containerEl.dataset["accent"]).toBe("stand");
+  });
+});
+
+describe("homeView — Pomodoro session and Skip", () => {
+  const pomodoro = (running: boolean, cycles: number, elapsedMs: number): TimerRowModel =>
+    model({
+      secondary: [
+        {
+          kind: "pomodoro",
+          label: "Pomodoro · Focus",
+          displayMs: 60_000,
+          running,
+          phase: "focus",
+          session: { cycles, elapsedMs },
+        },
+      ],
+    });
+
+  it("shows the cycle count as soon as it counts, without the session time, and hides once reset", () => {
+    const { el, view } = fixture();
+    view.renderTimers(pomodoro(true, 0, 0));
+    expect(el.pomodoroSessionEl.hidden).toBe(false);
+    expect(el.pomodoroSessionEl.textContent).toBe("0 cycles");
+    view.renderTimers(pomodoro(true, 1, 3_725_000));
+    expect(el.pomodoroSessionEl.hidden).toBe(false);
+    expect(el.pomodoroSessionEl.textContent).toBe("1 cycle");
+    view.renderTimers(pomodoro(true, 2, 5_000));
+    expect(el.pomodoroSessionEl.textContent).toBe("2 cycles");
+    view.renderTimers(pomodoro(false, 0, 0));
+    expect(el.pomodoroSessionEl.hidden).toBe(true);
+  });
+
+  it("offers Skip only on the counting Pomodoro box", () => {
+    const { el, view, options } = fixture();
+    view.renderTimers(pomodoro(true, 0, 0));
+    expect(el.skipBtn.hidden).toBe(true);
+    view.showBox("pomodoro");
+    view.renderTimers(pomodoro(true, 0, 0));
+    expect(view.selectedKind()).toBe("pomodoro");
+    expect(el.skipBtn.hidden).toBe(false);
+    el.skipBtn.click();
+    expect(options.onSkip).toHaveBeenCalledWith("pomodoro");
+    view.renderTimers(pomodoro(false, 0, 0));
+    expect(el.skipBtn.hidden).toBe(true);
   });
 });

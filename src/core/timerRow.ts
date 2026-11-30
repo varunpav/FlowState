@@ -24,6 +24,8 @@ export interface TimerRowEntry {
   paused?: boolean;
   /** Only set for Pomodoro — lets the home page tint a break differently from focus. */
   phase?: PomodoroPhase;
+  /** Only set for Pomodoro — the current session's finished focus blocks and running time. */
+  session?: { cycles: number; elapsedMs: number };
 }
 
 export interface TimerRowModel {
@@ -86,7 +88,8 @@ export function timerRowModel(
       if (kind === "pomodoro") {
         const phase: PomodoroPhase = running ? pomodoroState.phase : "focus";
         const displayMs = remainingMs !== null ? remainingMs : settings.pomodoro.focusMs;
-        return { kind, label: pomodoroLabel(phase), displayMs, running, ...pausedOf(kind), phase };
+        const session = { cycles: pomodoroState.sessionCycles, elapsedMs: pomodoroState.sessionElapsedMs };
+        return { kind, label: pomodoroLabel(phase), displayMs, running, ...pausedOf(kind), phase, session };
       }
 
       const displayMs = remainingMs !== null ? remainingMs : settings.reminders[kind].intervalMs;
