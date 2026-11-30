@@ -11,6 +11,11 @@ It sits in the system tray, counts down in the background, and interrupts you wh
 - **Historical Stats**: a GitHub-style contribution grid, one cell per day for the whole year, shaded by how close you got to your goal. A collapsible section underneath explains why hydration matters.
 - **Optional camera verification** (off by default): confirms you actually raised something to your face before a hydration alert counts as done. Nothing is recorded; the camera only runs while a takeover is showing. See [`cv/README.md`](./cv/README.md) to turn it on.
 
+### Take a look!
+<img width="1375" height="926" alt="image" src="https://github.com/user-attachments/assets/bb5a8609-79d2-48e9-aefb-429f945ee613" />
+<img width="1370" height="922" alt="image" src="https://github.com/user-attachments/assets/d5123cc8-c07d-40be-9d78-7fa79663a83d" />
+
+
 ## Using it
 
 - The window starts hidden in the system tray (or the "^" overflow area). Click the icon to open it.
